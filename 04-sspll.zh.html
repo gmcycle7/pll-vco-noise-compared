@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="次取樣 PLL（Gao 2009）：為何它能削減 PD/CP 與除頻器雜訊，卻在固定頻寬下不改變 VCO 轉移函數。">
+<link rel="icon" href="favicon.svg">
+<title>SSPLL 深入剖析 — Gao 2009 JSSC | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="04" data-lang="zh">
+
+<!-- CONTENT -->
+<div class="crumb">第 4 頁 · 七種架構之第 2 種 · <span class="chip c-sspll"></span>SSPLL / 次取樣 PLL</div>
+
+<h1>SSPLL — 次取樣消除除頻器與 PD/CP 雜訊，<br>讓你終於可以拉高頻寬</h1>
+
+<p class="subtitle">次取樣 PLL 用參考訊號<em>直接</em>對 VCO 取樣：相位檢測器路徑中沒有
+除頻器。取樣增益極大，因此 PD/CP 雜訊
+<strong>不會被乘上 $N^2$</strong>，除頻器雜訊則完全消失。誠實的
+結果——也是大多數文章弄錯的一點——是：在<em>固定</em>迴路頻寬下，
+SSPLL 完全<strong>不會</strong>改變 VCO 的高通轉移函數：
+$K_{\mathrm{sspll}}=K_{\mathrm{conv}}=14.1$。它的勝出純粹在輸入端。藉由壓垮輸入端
+雜訊，它讓你能把<em>最佳</em>頻寬推得遠高，而這——間接地——才是
+最終把 VCO 貢獻拉下來的關鍵。</p>
+
+<div class="paper">
+  <span class="callout-t">理論依據</span>
+  X. Gao, E. A. M. Klumperink, M. Bohsali, and B. Nauta,
+  “A Low Noise Sub-Sampling PLL in Which Divider Noise is Eliminated and PD/CP Noise is Not
+  Multiplied by $N^2$,” <em>IEEE Journal of Solid-State Circuits</em>, vol. 44, no. 12,
+  pp. 3253–3263, Dec. 2009. 標題本身就是論點：次取樣相位檢測器用參考邊緣對
+  VCO 輸出取樣，迴路的 PD 路徑中沒有除頻器，而高
+  次取樣增益使得換算到輸入端的 PD/CP 雜訊基底不會被 $N^2$ 放大。
+</div>
+
+<h2>1. $N^2$ 從何而來——以及次取樣如何移除它</h2>
+
+<p>在傳統 PLL 中，VCO 在進入相位檢測器之前會被 $N=f_{\mathrm{out}}/f_{\mathrm{ref}}=20$ 除頻。
+所有注入到 PD 輸入端的東西——PD 雜訊、電荷泵雜訊、除頻器
+本身的雜訊——都會透過前向增益換算到輸出，並在功率上拾取一個 $N^2$ 因子。
+在標準工作點 $f_0=20\ \text{GHz}$、$f_{\mathrm{ref}}=1\ \text{GHz}$、$N=20$ 下，
+這就是對頻帶內基底固定 $20\log_{10}N=26\ \text{dB}$ 的懲罰，外加除頻器
+鏈本身所貢獻的部分。</p>
+
+<p>次取樣相位檢測器（SSPD）打破了這一點。它用參考時脈對全速率的 VCO 波形取樣；
+檢測器增益由取樣瞬間的 VCO <em>斜率</em>決定，而該斜率
+非常高。相位檢測路徑中沒有除頻器，因此：</p>
+
+<div class="key">
+  <span class="callout-t">兩項輸入端的勝出</span>
+  <p style="margin:.2em 0 0">
+  (i) <b>除頻器雜訊被消除</b>——PD 路徑中沒有除頻器來增添雜訊。<br>
+  (ii) <b>PD/CP 雜訊不會被乘上 $N^2$</b>——高次取樣增益把 PD/CP
+  雜訊換算到輸出時，不會帶有 $N^2$ 的放大。</p>
+  <p style="margin:.4em 0 0">在我們的引擎中，這兩種效應被合併成單一的輸入雜訊
+  縮減因子 $G_{\mathrm{ss}}=6$，作用在 PD/CP 功率上：換算到輸入端的頻帶內基底下降了
+  $10\log_{10}G_{\mathrm{ss}}=7.8\ \text{dB}$。</p>
+</div>
+
+<p>關鍵在於，這兩項勝出都完全位於雜訊預算的<em>輸入</em>分支上。它們動到的是
+$\sigma_{\mathrm{in}}$，而非 VCO 轉移函數。這個區別就是本頁的全部故事。</p>
+
+<h2>2. 誠實的重點：在固定頻寬下，SSPLL 不會改變 VCO 轉移函數</h2>
+
+<p>回想整個網站的主軸。每個迴路都對 VCO 相位施加一個一階高通，並具有
+一個等效轉角 $f_{c,\mathrm{arch}}$，而輸出 VCO 抖動為</p>
+
+$$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+   \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+
+<p>對於次取樣 PLL，VCO 抑制轉角就是迴路頻寬，與傳統情況完全一樣：
+$f_{c,\mathrm{sspll}}=f_{\mathrm{BW}}$。次取樣檢測器改變的是迴路在其輸入端有
+多乾淨——它不會改變 VCO 高通轉角<em>位於何處</em>。因此
+在標準的 $f_{\mathrm{BW}}=2\ \text{MHz}$ 下，</p>
+
+$$ K_{\mathrm{sspll}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}
+   =0.141\sqrt{\frac{20\ \mathrm{GHz}}{2\ \mathrm{MHz}}}=14.1=K_{\mathrm{conv}}. $$
+
+<div class="warnbox">
+  <span class="callout-t">常見誤解</span>
+  SSPLL <em>並非</em>直接的 VCO 雜訊抑制器。在相同迴路頻寬下比較，它的 VCO
+  高通轉移函數與傳統 PLL 逐位元相同，其 VCO 抖動比也
+  相同：$K_{\mathrm{sspll}}=K_{\mathrm{conv}}=14.1$（相對於傳統的比值為 $1.00$）。任何聲稱
+  次取樣迴路在固定 BW 下本質上能更強抑制 VCO 雜訊的人，都是把
+  輸入端的好處重複計算了。</p>
+</div>
+
+<p>下面的圖表把這一點具體化。我們疊上引擎對 <span class="chip c-sspll"></span>SSPLL 與 <span class="chip c-conv"></span>傳統架構
+在標準工作點的輸出相位雜訊 $L(f)$，連同共用的自由振盪 VCO。橫跨頻帶內
+肩部與整個高頻尾部，這兩條輸出曲線完全疊在一起——這就是
+固定 BW 下相同的 VCO 轉移函數。唯一不同的是被隔離出來的 PD/CP
+輸入基底分量，以虛線繪製：SSPLL 的曲線平坦地低了 $7.8\ \text{dB}$，恰好就是
+$10\log_{10}G_{\mathrm{ss}}$。</p>
+
+<div id="ssplPN" class="chart"></div>
+<p class="figcap"><b>圖 1 — 輸出相位雜訊，SSPLL 與傳統架構在 $f_{\mathrm{BW}}=2$ MHz 下。</b>
+實線：來自 <code>PLL.phaseNoise('sspll',{})</code> 與
+<code>PLL.phaseNoise('conv',{})</code> 的完整輸出 $L(f)$——它們重合，因為在固定 BW 下 VCO 高通轉角、
+肩部與自由振盪尾部（灰色）都相同。虛線：被隔離的 PD/CP 輸入基底
+分量；SSPLL 的曲線低了 $10\log_{10}6=7.8$ dB（引擎 $G_{\mathrm{ss}}=6$）。在此頻寬下
+VCO 肩部把基底掩埋掉，因此更乾淨的輸入尚未在總量中顯現出來——這
+正是為何只有在允許頻寬移動之後，好處才會出現。</p>
+
+<h2>3. 真正的回報：更乾淨的輸入讓最佳頻寬得以提高</h2>
+
+<p>重新檢視輸入雜訊項，讓每個迴路選擇它的最佳頻寬。總輸出抖動是
+一個隨頻寬<em>下降</em>的 VCO 項與一個隨頻寬<em>上升</em>的輸入項
+的不相關總和：</p>
+
+$$ \sigma_{\mathrm{total}}^2 = \sigma_{\mathrm{PLL,VCO}}^2(f_{\mathrm{BW}})
+   + \sigma_{\mathrm{in}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{floor}}^2,
+   \qquad \sigma_{\mathrm{VCO}}^2=\frac{A}{f_{\mathrm{BW}}},\;\;
+   \sigma_{\mathrm{in}}^2=B\,f_{\mathrm{BW}}. $$
+
+<p>最小化會得到幾何平均的最佳值
+$f_{\mathrm{BW,opt}}=\sqrt{A/B}$ 與
+$\sigma_{\mathrm{total,min}}=\sqrt{2}\,(AB)^{1/4}$。次取樣 PLL 保持 $A$——也就是 VCO
+常數——不變，而是把輸入係數除以輸入雜訊縮減量：
+$B\to B/G_{\mathrm{ss}}$。最小值的位置與深度都會移動：</p>
+
+$$ f_{\mathrm{BW,opt}}^{\mathrm{sspll}}=\sqrt{\frac{A}{B/G_{\mathrm{ss}}}}
+   =\sqrt{G_{\mathrm{ss}}}\;f_{\mathrm{BW,opt}}^{\mathrm{conv}},
+   \qquad \sigma_{\mathrm{total,min}}^{\mathrm{sspll}}
+   =\sqrt{2}\Big(\frac{AB}{G_{\mathrm{ss}}}\Big)^{1/4}
+   =G_{\mathrm{ss}}^{-1/4}\,\sigma_{\mathrm{total,min}}^{\mathrm{conv}}. $$
+
+<p>這就是標準的「降低輸入雜訊 $\Rightarrow$ 移動最佳頻寬」機制。較
+低的輸入基底意味著在輸入雜訊主導之前，可以允許更寬的頻帶；而更寬的頻帶
+反過來更強地抑制 VCO。VCO 的改善是真實的，但卻是<em>間接</em>的——它是用
+乾淨輸入所換來的、可負擔的頻寬買到的，而非靠 VCO 轉移函數本身的任何改變。</p>
+
+<div id="ssplOpt" class="chart"></div>
+<p class="figcap"><b>圖 2 — 總抖動相對於迴路頻寬。</b> 實線總量來自
+<code>PLL.totalJitterCurve('conv',{})</code> 與 <code>PLL.totalJitterCurve('sspll',{})</code>，
+並以淡色顯示下降的 VCO 項與上升的輸入項。點狀垂直線標出來自
+<code>PLL.optimumBW</code> 的各個 $f_{\mathrm{BW,opt}}$。次取樣迴路把最佳
+頻寬從 $\approx 13.9$ MHz 推到 $\approx 35.2$ MHz（$\sqrt{G_{\mathrm{ss}}}=\sqrt6\approx2.45\times$），
+並把最小總抖動從 $\approx 225$ fs 降到 $\approx 144$ fs
+（$G_{\mathrm{ss}}^{-1/4}=6^{-1/4}\approx0.64\times$）。x 軸為對數刻度。</p>
+
+<div class="note">
+  <span class="callout-t">把兩張圖一起讀</span>
+  <p style="margin:.2em 0 0">圖 1 說在固定 BW 下 VCO 轉移函數不變。圖 2 說
+  輸入端的清理仍然勝出——靠的是重新定位最佳值。VCO 曲線（淡色、下降）在
+  兩種架構中是<em>同一條定律</em>；SSPLL 只是能在輸入項追上來之前沿著它走得
+  更遠。這就是全部的好處，誠實地陳述。</p>
+</div>
+
+<h2>4. 它的代價——取樣突波、死區，以及一個獨立的鎖定迴路</h2>
+
+<p>次取樣檢測器並非免費。用參考訊號對 VCO 取樣是一種混疊
+運算，因此它會折疊雜訊與音調，而且迴路一開始還需要協助才能擷取。</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>特性</th><th>傳統 PLL</th><th>次取樣 PLL</th></tr></thead>
+<tbody>
+<tr><td>固定 BW 下的 VCO 抖動比，$K$</td>
+    <td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}\approx$ <b>14.1</b></td>
+    <td>相同轉移函數 $\approx$ <b>14.1</b> &nbsp;<span class="tag mid">無變化</span></td></tr>
+<tr><td>VCO 轉角 $f_{c,\mathrm{arch}}$</td><td>$f_{\mathrm{BW}}$</td><td>$f_{\mathrm{BW}}$（相同）</td></tr>
+<tr><td>PD 路徑中的除頻器</td><td>有（增添雜訊）</td><td><b>無</b>——已消除 <span class="tag good">勝出</span></td></tr>
+<tr><td>PD/CP 頻帶內雜訊縮放</td><td>$\times N^2$（$N{=}20$ 時 $+26$ dB）</td><td><b>不</b> $\times N^2$ <span class="tag good">勝出</span></td></tr>
+<tr><td>最佳 BW 形式 $F_{\mathrm{arch}}$</td><td>$\sqrt2(AB)^{1/4}$</td><td>$\sqrt2(AB/G_{\mathrm{ss}})^{1/4}$</td></tr>
+<tr><td>$f_{\mathrm{BW,opt}}$ / $\sigma_{\mathrm{total,min}}$</td><td>$\approx13.9$ MHz / $\approx225$ fs</td><td>$\approx35.2$ MHz / $\approx144$ fs</td></tr>
+<tr><td>直接降低 VCO 靈敏度？</td><td>否（基準）</td><td><b>否</b>——僅在輸入端 <span class="tag mid">間接</span></td></tr>
+<tr><td>懲罰</td><td>高 $f_0$ 時 VCO 主導；BW 受限</td>
+    <td>取樣／混疊突波、參考突波、PD 死區；需要脈衝產生器／SSPD ＋ 獨立的頻率鎖定迴路 <span class="tag bad">代價</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+  <li><b>取樣／混疊突波。</b>用 $f_{\mathrm{ref}}$ 對 VCO 取樣會折疊頻譜
+  內容；失配與取樣假影會抬升連續時間 PD 永遠看不到的音調。</li>
+  <li><b>參考突波。</b>週期性的取樣事件會調變控制線，在
+  $f_{\mathrm{ref}}$ 偏移處產生一個突波——對積分抖動而言落在頻帶外，但對受
+  突波限制的規格而言是真實存在的。</li>
+  <li><b>PD 死區。</b>接近鎖定時，取樣得到的誤差可能變平坦；一個小的抖動／脈衝
+  能讓檢測器遠離它的死區。</li>
+  <li><b>擷取。</b>SSPD 基本上沒有頻率鑑別範圍，因此設計
+  需要一個<em>脈衝產生器／SSPD 前端</em>外加一個<strong>獨立的頻率鎖定迴路</strong>，
+  以便在次取樣迴路接手之前先把 VCO 拉進次取樣擷取視窗。</li>
+</ul>
+
+<h2>5. SSPLL 何時是正確的選擇</h2>
+
+<div class="key">
+  <span class="callout-t">SSPLL 最終結論卡</span>
+  <p style="margin:.2em 0 0">
+  <b>固定 BW 下的 $K$：</b>$0.141\sqrt{f_0/f_{\mathrm{BW}}}\approx14.1$——與傳統相同。<br>
+  <b>最佳 BW 下的 $F$：</b>$\sqrt2(AB/G_{\mathrm{ss}})^{1/4}$——輸入係數被
+  $G_{\mathrm{ss}}=6$ 削減。<br>
+  <b>機制：</b>僅在輸入端降低雜訊（PD/CP 無 $N^2$、無除頻器雜訊）$\Rightarrow$
+  更高的 $f_{\mathrm{BW,opt}}$、更低的 $\sigma_{\mathrm{total,min}}$。<br>
+  <b>懲罰：</b>取樣／混疊突波、參考突波、PD 死區、脈衝產生器 ＋ 獨立的
+  頻率鎖定迴路。<br>
+  <b>最佳情境：</b>PD/CP 雜訊主導的設計——通常是中等 $N$ 的環形 VCO PLL——其中
+  消除 $N^2$ 縮放的輸入基底能讓頻寬打開。</p>
+</div>
+
+<p>所以次取樣 PLL 就是那種標準的「把輸入弄乾淨，然後把這份乾淨花在
+頻寬上」的架構。它在固定頻寬下不會彎曲 VCO 高通——在標準
+點 $K_{\mathrm{sspll}}=K_{\mathrm{conv}}=14.1$——但藉由移除除頻器並從 PD/CP 基底剝除
+$N^2$，它把 $\sigma_{\mathrm{in}}$ 削得夠狠，足以重新定位最佳值：大約是
+$2.45\times$ 的頻寬與 $\approx 0.64\times$ 的最小總抖動
+（$225\ \text{fs}\to144\ \text{fs}$）。接下來作為對照的架構——AFPLL、FPEC、MDLL，以及
+注入鎖定 PLL——則是直接攻擊 <em>VCO 轉移函數</em>；SSPLL 是用來
+理解輸入端的乾淨基準。</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---------- Fig. 1 : output phase noise, SSPLL vs conventional ----------
+  (function(){
+    var pnC = PLL.phaseNoise('conv', {});
+    var pnS = PLL.phaseNoise('sspll', {});
+
+    // Isolated PD/CP input-floor component, built from the SAME engine primitives
+    // (loop low-pass on the PD/CP white floor, ×N^2, reduced by G_ss for SSPLL).
+    function pdcpFloor(Gss){
+      var p = PLL.merge({});
+      var fcI = p.fBW, f = pnC.f, L = new Array(f.length);
+      var pdcp = Math.pow(10, (-145)/10) * p.N * p.N / Gss;   // mirrors pll-core phaseNoise()
+      for (var i=0;i<f.length;i++){
+        var Hi2 = (fcI*fcI)/(f[i]*f[i] + fcI*fcI);
+        L[i] = PLL.toDbc(Hi2 * pdcp);
+      }
+      return L;
+    }
+    var floorC = pdcpFloor(1.0);
+    var floorS = pdcpFloor(6.0);
+
+    var traces = [
+      { x: pnC.f, y: pnC.free, mode:'lines', name:'free-running VCO',
+        line:{color: PLLCharts.DIM, width:1.4, dash:'dot'} },
+      { x: pnC.f, y: pnC.L, mode:'lines', name:'Conventional — output $L(f)$',
+        line:{color: C.conv, width:2.4} },
+      { x: pnS.f, y: pnS.L, mode:'lines', name:'SSPLL — output $L(f)$',
+        line:{color: C.sspll, width:2.4, dash:'dash'} },
+      { x: pnC.f, y: floorC, mode:'lines', name:'Conv PD/CP input floor',
+        line:{color: C.conv, width:1.3}, opacity:0.55 },
+      { x: pnS.f, y: floorS, mode:'lines', name:'SSPLL PD/CP floor (−7.8 dB)',
+        line:{color: C.sspll, width:1.3, dash:'dot'}, opacity:0.85 }
+    ];
+
+    var opts = {
+      x:{ type:'log', title:'offset frequency  f  [Hz]' },
+      y:{ title:'L(f)  [dBc/Hz]' },
+      shapes:[ PLLCharts.vline(2e6, '#5c6b7a') ],
+      annotations:[ PLLCharts.ann(2e6, 0.06, ' f_BW = 2 MHz', PLLCharts.DIM) ],
+      legendH:false
+    };
+    PLLCharts.plot('ssplPN', traces, opts);
+  })();
+
+  // ---------- Fig. 2 : total jitter vs loop bandwidth, optimum BW ----------
+  (function(){
+    var cc = PLL.totalJitterCurve('conv', {});
+    var cs = PLL.totalJitterCurve('sspll', {});
+    var oc = PLL.optimumBW('conv', {});
+    var os = PLL.optimumBW('sspll', {});
+
+    var fs = function(arr){ return arr.map(function(v){ return v*1e15; }); }; // s -> fs
+
+    var traces = [
+      // faint VCO and input components (shared law)
+      { x: cc.fBW, y: fs(cc.vco), mode:'lines', name:'VCO term (∝ f_BW^-1/2)',
+        line:{color: PLLCharts.DIM, width:1.1, dash:'dot'}, opacity:0.6, showlegend:true },
+      { x: cc.fBW, y: fs(cc.inp), mode:'lines', name:'input term, conv (∝ √f_BW)',
+        line:{color: C.conv, width:1.1, dash:'dot'}, opacity:0.5, showlegend:true },
+      { x: cs.fBW, y: fs(cs.inp), mode:'lines', name:'input term, SSPLL (B/6)',
+        line:{color: C.sspll, width:1.1, dash:'dot'}, opacity:0.5, showlegend:true },
+      // totals
+      { x: cc.fBW, y: fs(cc.total), mode:'lines', name:'Conventional — total',
+        line:{color: C.conv, width:2.6} },
+      { x: cs.fBW, y: fs(cs.total), mode:'lines', name:'SSPLL — total',
+        line:{color: C.sspll, width:2.6} },
+      // optimum markers
+      { x:[oc.fBWopt], y:[oc.sigmaTotalMin*1e15], mode:'markers',
+        name:'conv optimum ≈ '+ (oc.sigmaTotalMin*1e15).toFixed(0) +' fs',
+        marker:{color: C.conv, size:10, symbol:'circle', line:{color:'#0b0f14', width:1}} },
+      { x:[os.fBWopt], y:[os.sigmaTotalMin*1e15], mode:'markers',
+        name:'SSPLL optimum ≈ '+ (os.sigmaTotalMin*1e15).toFixed(0) +' fs',
+        marker:{color: C.sspll, size:10, symbol:'diamond', line:{color:'#0b0f14', width:1}} }
+    ];
+
+    var opts = {
+      x:{ type:'log', title:'loop bandwidth  f_BW  [Hz]' },
+      y:{ title:'RMS jitter  [fs]', range:[0, 600] },
+      shapes:[ PLLCharts.vline(oc.fBWopt, C.conv, 'dot'),
+               PLLCharts.vline(os.fBWopt, C.sspll, 'dot') ],
+      annotations:[
+        PLLCharts.ann(oc.fBWopt, 0.92, ' f_BW,opt(conv)', C.conv),
+        PLLCharts.ann(os.fBWopt, 0.82, ' f_BW,opt(SSPLL)', C.sspll)
+      ],
+      legendH:false
+    };
+    PLLCharts.plot('ssplOpt', traces, opts);
+  })();
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# OS / editor
+.DS_Store
+*.swp
+
+# Local Claude Code settings (not part of the site)
+.claude/
+
+# Extracted IEEE paper text — copyrighted, do not redistribute.
+# (The site cites the papers and links their PDFs; it does not need this.)
+reference/
+
+# Stray PDFs / build artifacts
+*.pdf
+node_modules/

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="互動式研究，比較七種 PLL 架構各自抑制 VCO 相位雜訊的能力強弱，以 Lee & Wang 2009 JSSC 為依據。">
+<link rel="icon" href="favicon.svg">
+<title>七種 PLL 架構——VCO 雜訊抑制比較 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="00" data-lang="zh">
+
+<div class="hero">
+  <div class="crumb">互動式研究 · 以 Lee &amp; Wang, IEEE JSSC 2009 為依據</div>
+  <h1>七種 PLL 架構，一個問題：<br>每一種抑制 VCO 相位雜訊的力道有多強？</h1>
+  <p class="subtitle">自由運轉的 VCO 會像隨機漫步 (random walk) 一樣累積相位。這裡的每一種架構
+  都以不同方式截斷這段漫步——也各自付出不同的代價。我們把七種架構全部化約為單一個
+  可比較的數值，<span class="eqbadge">$K_{\mathrm{arch}}=\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$</span>，
+  然後重新引入輸入雜訊，讓每個迴路各自挑選最佳頻寬。</p>
+</div>
+
+<div class="key">
+  <span class="callout-t">七種架構</span>
+  <p style="margin:.3em 0 0">
+  <span class="chip c-conv"></span><b>傳統 PLL</b> ·
+  <span class="chip c-sspll"></span><b>SSPLL</b>（次取樣 sub-sampling）·
+  <span class="chip c-afpll"></span><b>AFPLL</b>（類比前饋 analog feedforward）·
+  <span class="chip c-fpec"></span><b>快速相位誤差修正 Fast Phase-Error Correction</b>（切換式迴路濾波器 switched-loop-filter）·
+  <span class="chip c-mdll"></span><b>MDLL</b>（倍頻 DLL multiplying DLL）·
+  <span class="chip c-injpll"></span><b>注入鎖定 PLL</b>（次諧波 subharmonic）·
+  <span class="chip c-firfn"></span><b>FIR 分數-N PLL</b>（數位 ΔΣ 雜訊濾波）。</p>
+</div>
+
+<div class="note">
+  <span class="callout-t">主軸——一條公式，七個角落</span>
+  <p style="margin:.2em 0 0">每個迴路都對 VCO 相位施加一個高通，其有效轉角為
+  $f_{c,\mathrm{arch}}$。輸出的 VCO jitter 因此為</p>
+  $$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+  <p style="margin:.4em 0 0">架構改變的是轉角<em>落在哪裡</em>——迴路頻寬 (loop bandwidth)、
+  重置速率，或（就注入鎖定而言）鎖定範圍 (lock range)——而不是 $\sqrt{f_0/f_c}$ 這條定律。</p>
+</div>
+
+<h2 style="border:none">先講重點</h2>
+<p class="subtitle" style="margin-top:0">在固定的迴路頻寬下，這張圖呈現在標準的
+20-GHz / $N{=}20$ 工作點上，每種架構讓多少 VCO 的逐週期 (cycle-to-cycle) jitter 穿透
+（$K_{\mathrm{arch}}$，越低越好）。完整內容請見
+<a href="10-fixed-bandwidth.zh.html">第 10 頁</a>。</p>
+<div id="heroK" class="chart short"></div>
+<p class="figcap">MDLL 與注入鎖定 PLL 之所以能脫穎而出，是因為它們的抑制轉角是
+重置速率 / 注入鎖定範圍，而不是迴路頻寬。<code>PLL.jitterRatioTable</code>。</p>
+
+<h2 style="border:none">依序閱讀</h2>
+<div class="cards">
+  <a class="card" href="01-jitter-definitions.zh.html"><span class="pg">第 1 頁</span><h3>Jitter 定義</h3><p>週期、逐週期、長期 jitter，以及它們之間的關係。</p></a>
+  <a class="card" href="02-c2c-to-phase-noise.zh.html"><span class="pg">第 2 頁</span><h3>C2C Jitter → 相位雜訊</h3><p>將單一數值轉換成 $1/f^2$ 頻譜的隨機漫步模型。</p></a>
+  <a class="card" href="03-conventional-pll.zh.html"><span class="pg">第 3 頁</span><h3>傳統 PLL</h3><p>推導基準高通與主 jitter 公式。</p></a>
+  <a class="card" href="04-sspll.zh.html"><span class="pg">第 4 頁</span><h3>SSPLL — Gao 2009</h3><p>次取樣消除 PD/CP 雜訊，讓頻寬得以提高。</p></a>
+  <a class="card" href="05-afpll.zh.html"><span class="pg">第 5 頁</span><h3>AFPLL / 前饋</h3><p>類比前饋延伸有效抑制轉角。</p></a>
+  <a class="card" href="06-fpec.zh.html"><span class="pg">第 6 頁</span><h3>快速相位誤差修正</h3><p>切換式迴路濾波器 / 快速修正動態。</p></a>
+  <a class="card" href="07-mdll.zh.html"><span class="pg">第 7 頁</span><h3>MDLL</h3><p>硬性邊緣替換每 $N$ 個週期截斷一次隨機漫步。</p></a>
+  <a class="card" href="08-injection-locked.zh.html"><span class="pg">第 8 頁</span><h3>注入鎖定 PLL — Lee 2009</h3><p>次諧波注入牽引 + PLL：深入剖析。</p></a>
+  <a class="card" href="09-fir-fractional-n.zh.html"><span class="pg">第 9 頁</span><h3>FIR 分數-N PLL — Kong 2018</h3><p>數位 FIR 濾掉 ΔΣ 雜訊，讓頻寬可達 $f_{\mathrm{REF}}/4$。</p></a>
+  <a class="card" href="10-fixed-bandwidth.zh.html"><span class="pg">第 10 頁</span><h3>固定頻寬比較</h3><p>七種 $K_{\mathrm{arch}}$ 在相同頻寬下並排呈現。</p></a>
+  <a class="card" href="11-optimum-bandwidth.zh.html"><span class="pg">第 11 頁</span><h3>含輸入雜訊的最佳頻寬</h3><p>重新引入輸入雜訊；每個迴路挑選各自的最佳頻寬。</p></a>
+  <a class="card" href="12-simulator.zh.html"><span class="pg">第 12 頁</span><h3>互動式模擬器</h3><p>驅動全部七種——包含即時注入鎖定控制項。</p></a>
+  <a class="card" href="13-appendix.zh.html"><span class="pg">第 13 頁</span><h3>程式碼與公式附錄</h3><p>每一條方程式與完整的模擬引擎。</p></a>
+  <a class="card" href="14-references.zh.html"><span class="pg">第 14 頁</span><h3>參考文獻與延伸閱讀</h3><p>每種架構的來源論文,以及基礎理論。</p></a>
+</div>
+
+<div class="paper">
+  <span class="callout-t">架構 6 以一篇特定論文為依據</span>
+  Jri Lee and Huaide Wang, <a href="https://cc.ee.ntu.edu.tw/~jrilee/publications/Subharmonic_PLL_J.pdf" target="_blank" rel="noopener">“Study of Subharmonically Injection-Locked PLLs,”</a>
+  <em>IEEE Journal of Solid-State Circuits</em>, vol. 44, no. 5, pp. 1539–1553, May 2009. 兩個 20-GHz CMOS
+  PLL 分別達成 149-fs 與 85-fs 的 RMS jitter。我們把注入鎖定 PLL 視為注入鎖定
+  <em>與</em> PLL 迴路同時運作——<strong>不是</strong> MDLL，<strong>不是</strong>
+  SSPLL，也<strong>不是</strong>單純的注入鎖定振盪器。
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  var rows = PLL.jitterRatioTable({}), C = PLL.COLORS, L = PLL.LABELS;
+  PLLCharts.plot('heroK', [{
+    type: 'bar', orientation: 'h',
+    x: rows.map(function (r) { return r.K; }).reverse(),
+    y: rows.map(function (r) { return L[r.arch]; }).reverse(),
+    marker: { color: rows.map(function (r) { return C[r.arch]; }).reverse() },
+    text: rows.map(function (r) { return r.K.toFixed(2); }).reverse(),
+    textposition: 'outside', cliponaxis: false
+  }], { x: { title: 'K = σ_PLL,VCO / σ_VCO,c2c   (lower is better)' }, y: {},
+        showlegend: false, margin: { l: 150, r: 40, t: 16, b: 48 } });
+})();
+</script>
+</body>
+</html>

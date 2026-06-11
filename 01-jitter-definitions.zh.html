@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="定義週期抖動、週期間抖動與長期抖動，以及時序抖動如何與額外相位（excess phase）相關聯。">
+<link rel="icon" href="favicon.svg">
+<title>抖動定義 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="01" data-lang="zh">
+
+<!-- CONTENT -->
+<div class="crumb">第 1 頁 · 詞彙</div>
+<h1>抖動定義</h1>
+<p class="subtitle">在比較七種迴路之前，我們先把用語講清楚。後面每一頁都把一種
+架構化約成它如何約束<em>單一</em>量——VCO 不斷累積的時序抖動。在這裡我們
+定義週期抖動、週期間抖動、長期（累積）抖動與 TIE，以及時序抖動 $x$
+與額外相位 $\phi$ 之間的橋樑。這個唯一的自由運行數值
+$\sigma_{\mathrm{VCO,c2c}}$ 是後續一切的引擎。</p>
+
+<div class="key">
+  <span class="callout-t">要記住的那一個數字</span>
+  <p style="margin:.2em 0 0">自由運行振盪器每個週期的時序誤差（在很好的
+  近似下）彼此獨立。週期間抖動
+  $\sigma_{\mathrm{VCO,c2c}}=\sqrt2\,\sigma_T$ 是隨機漫步（random walk）每個週期的步幅。只要餵進它一次，
+  整個網站的相位雜訊頻譜、$K_{\mathrm{arch}}$ 值與最佳頻寬便全部隨之而來。
+  在標準工作點上我們使用 $\sigma_{\mathrm{VCO,c2c}}=30~\mathrm{fs}$，亦即
+  $\sigma_T=\sigma_{\mathrm{VCO,c2c}}/\sqrt2\approx 21.2~\mathrm{fs}$。</p>
+</div>
+
+<h2>時序抖動與額外相位是同一回事，只差一個 $2\pi f_0$ 的縮放</h2>
+<p>理想時脈在 $t_n = nT_{\mathrm{vco}}$ 觸發，其中 $T_{\mathrm{vco}}=1/f_0$。真實時脈會
+提前或延後一個微小的時序誤差 $x(t)$。這個時序位移與振盪器的<em>額外相位</em>
+$\phi$ 攜帶完全相同的資訊——也就是其瞬時相位偏離理想斜坡
+$2\pi f_0 t$ 的量。精確的關係為</p>
+$$ \phi = 2\pi f_0\, x \qquad\Longleftrightarrow\qquad x = \frac{\phi}{2\pi f_0}. $$
+<p>因此在 $f_0=20~\mathrm{GHz}$ 時，一個弧度的額外相位相當於 $x = 1/(2\pi f_0)\approx 8.0~\mathrm{ps}$
+的時序誤差。這就是為什麼相位雜訊 PSD $S_{\phi,\mathrm{VCO}}(f)$ 與時序抖動 PSD
+$S_{x,\mathrm{VCO}}(f)$ 攜帶相同的內容，兩者僅相差常數因子 $(2\pi f_0)^2$：</p>
+$$ S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\, S_{x,\mathrm{VCO}}(f). $$
+<p>我們會在這兩種觀點之間自由切換。週期抖動與週期間抖動最自然地存在
+於時域（$x$，以秒為單位）；相位雜訊則存在於頻域（$\phi$，以 dBc/Hz 為單位）。
+第 2 頁會建立明確的橋樑。</p>
+
+<h2>四種抖動類型</h2>
+
+<h3>週期抖動 $\sigma_T$——單一週期的偏差</h3>
+<p>量測一個週期的長度，$T_n = t_{n+1}-t_n$。它相對於平均週期的 RMS 偏差就是
+<strong>週期抖動</strong>：</p>
+$$ \sigma_T = \sqrt{\big\langle (T_n - T_{\mathrm{vco}})^2\big\rangle}. $$
+<p>這是最局部的度量：它只問「單一週期有多偏？」它是振盪器每個週期所加入
+的基本雜訊步幅，在 white-FM 模型中它正好就是每個週期的隨機漫步
+增量。本網站依定義取 $\sigma_T = \sigma_{\mathrm{VCO,c2c}}/\sqrt2$。</p>
+
+<h3>週期間抖動 $\sigma_{\mathrm{c2c}}$——核心量</h3>
+<p>比較兩個<em>相鄰</em>週期：$\Delta_n = T_{n+1}-T_n$。它的 RMS 就是
+<strong>週期間抖動</strong>。若連續週期不相關，兩個獨立且等變異量之差的
+變異數會是單一變異數的兩倍，於是得到貫穿整個網站的關鍵
+恆等式：</p>
+$$ \boxed{\;\sigma_{\mathrm{VCO,c2c}} = \sqrt2\,\sigma_T\;} $$
+<p>為什麼這是<em>那個</em>核心量：自由運行振盪器的相位是一個維納過程（Wiener process），其
+每個週期的增量變異數為 $\sigma_T^2$。週期間抖動是該每週期步幅可直接量測、
+且不受相關性影響的指紋——它不會累積，因此它是振盪器本身
+的乾淨特性，而非取決於你觀察了多久。本研究中的每一種架構
+最終都以它如何把這個每週期引擎
+$\sigma_{\mathrm{VCO,c2c}}$ 轉換成有界的輸出抖動
+$\sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$ 來評分。</p>
+
+<h3>長期 / 累積抖動與 TIE——一段隨機漫步</h3>
+<p>現在不再做差分，而是改為追蹤相對於理想參考時脈的<em>絕對</em>觸發時間
+誤差：<strong>時間區間誤差</strong>（TIE），$x_k$，即經過 $k$ 個週期後的總時序
+位移。對自由運行振盪器而言，每個週期都加入一個變異數為
+$\sigma_T^2$ 的獨立增量，因此累積誤差的變異數<em>隨已過週期數線性
+成長</em>——這正是隨機漫步的標誌：</p>
+$$ \mathrm{Var}\,[x_k] = k\,\sigma_T^2 \qquad\Longrightarrow\qquad
+   \sigma_x(k) = \sqrt{k}\,\sigma_T = \sqrt{\tfrac{k}{2}}\;\sigma_{\mathrm{VCO,c2c}}. $$
+<p>因此對自由運行振盪器而言，長期抖動是<em>無界的</em>：觀察得夠久，
+絕對相位就會漂移到任意遠。這種無界累積正是 PLL、注入鎖定（injection lock）
+或 MDLL 重置必須阻止的對象。等價地，擴散率
+$D=\sigma_T^2 f_0=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ 決定了 $1/f^2$ 相位雜訊的
+斜率（第 2 頁）。長期抖動是真實鏈路眼圖閉合所在意的量——也是這裡每一種架構
+存在的目的就是為了約束它。</p>
+
+<h3>RMS 與峰對峰</h3>
+<p>以上任何一項都可以用 <strong>RMS</strong>（標準差 $\sigma$，一個乾淨的
+統計量）或<strong>峰對峰</strong>擺幅來表示。對高斯抖動而言，
+峰對峰值沒有硬性上限——它會透過分佈的尾部隨觀察長度緩慢
+成長。常見的工程慣例是以目標位元錯誤率（BER）為其設限；對
+$\sim 10^{-12}$ 的 BER 點而言，大致為</p>
+$$ x_{\mathrm{pp}} \approx 14\,\sigma_{\mathrm{rms}}. $$
+<p>在本網站中，除非另有說明，每一個 $\sigma$ 都是 RMS 值，而標題
+數字（例如論文中的 85-fs 與 149-fs 數據）皆為 RMS 抖動。</p>
+
+<div class="tablewrap">
+<table>
+<thead>
+<tr><th>類型</th><th>符號</th><th>定義</th><th>如何縮放</th><th>受何限制</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>週期抖動</td>
+  <td>$\sigma_T$</td>
+  <td>單一週期 $T_n-T_{\mathrm{vco}}$ 的 RMS 偏差</td>
+  <td>每個週期固定；$=\sigma_{\mathrm{VCO,c2c}}/\sqrt2$</td>
+  <td>振盪器核心的元件 / 熱雜訊</td>
+</tr>
+<tr>
+  <td>週期間抖動</td>
+  <td>$\sigma_{\mathrm{VCO,c2c}}$</td>
+  <td>相鄰週期差 $T_{n+1}-T_n$ 的 RMS</td>
+  <td>固定；週期不相關時 $=\sqrt2\,\sigma_T$</td>
+  <td>僅由振盪器決定——每週期的隨機漫步步幅</td>
+</tr>
+<tr>
+  <td>長期 / 累積抖動（TIE）</td>
+  <td>$x_k$</td>
+  <td>$k$ 個週期後相對於理想時脈的絕對時序誤差</td>
+  <td>$\sigma_x(k)=\sqrt{k}\,\sigma_T$ &mdash; 隨機漫步 $\propto\sqrt{k}$</td>
+  <td>自由運行時：無界。由 PLL / 注入 / 重置加以約束</td>
+</tr>
+<tr>
+  <td>輸出 VCO 抖動</td>
+  <td>$\sigma_{\mathrm{PLL,VCO,arch}}$</td>
+  <td>迴路之後由 VCO 雜訊造成的殘餘輸出 RMS 抖動</td>
+  <td>$=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$</td>
+  <td>有效抑制轉角 $f_{c,\mathrm{arch}}$（即架構本身）</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h2>為什麼 c2c 是引擎，而長期抖動是必須被約束的對象</h2>
+<p>這條鏈短而剛硬。週期間抖動是單一的每週期增量。在沒有校正的情況下
+對 $k$ 個週期求和，它會以隨機漫步的方式累積，其 RMS 隨 $\sqrt{k}$ 成長——這就是
+長期抖動 / TIE。那種無界成長是致命的：相位無限制地遊走，$1/f^2$
+相位雜訊裙邊沒有底，眼圖閉合。本網站上的每一種架構都是
+<em>截斷</em>這段漫步的不同機制：</p>
+<ul>
+  <li>回授迴路在轉角 $f_{c}$ 處對 VCO 相位做高通（Conventional、SSPLL、AFPLL、FPEC）；</li>
+  <li>注入拉動加入一個回復力，在鎖定範圍（lock range）$f_L$ 之內約束漫步（Injection-Locked PLL）；</li>
+  <li>硬性邊緣置換每 $N$ 個週期將漫步重置為零（MDLL）。</li>
+</ul>
+<p>在所有情形中，輸入都是同一個 $\sigma_{\mathrm{VCO,c2c}}$，輸出則是一個<em>有界的</em>
+RMS。架構唯一決定的是轉角落在哪裡——因此有了主公式
+$\sigma_{\mathrm{PLL,VCO,arch}}=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$，其中
+$K_{\mathrm{arch}}=\tfrac{1}{\sqrt{16\pi}}\sqrt{f_0/f_{c,\mathrm{arch}}}$。</p>
+
+<h2>觀看漫步累積</h2>
+<p>模擬器以對每種架構相同的雜訊取樣對每個 VCO 週期的時序遞迴
+（SPEC Eq. A4）做積分，因此各曲線可直接比較。在完全不做校正的情況下，時序
+誤差是一段純粹的隨機漫步——它從零開始擴散出去，單一實現可能在
+回到原點之前遊走得很遠。虛線包絡是變異數定律所預測的
+$\pm\sqrt{k}\,\sigma_T$ 一倍標準差帶（one-sigma band）。</p>
+
+<div id="rwIllustration" class="chart"></div>
+<p class="figcap">自由運行 VCO 時序誤差對 VCO 週期（<code>PLL.rwInjectionSim().series.none</code>，
+單位 ps）。這段漫步沒有回復力；其擺幅無界成長。虛線標示
+解析的 $\pm\sqrt{k}\,\sigma_T$ 一倍標準差包絡，其中
+$\sigma_T=\sigma_{\mathrm{VCO,c2c}}/\sqrt2$。</p>
+
+<p>包絡讓縮放定律一目了然：累積抖動 RMS 隨 $\sqrt{k}$ 上升。下方
+我們直接畫出該成長。在 log–log 軸上的斜率正好是 $\tfrac12$，這是隨機漫步
+（white-FM 相位）無可誤認的標誌。這正是 PLL 必須「彎折」成平坦
+底線的曲線——彎得越平越低，$K_{\mathrm{arch}}$ 就越小。</p>
+
+<div id="jitterScales" class="chart"></div>
+<p class="figcap">自由運行振盪器的累積抖動 RMS 對已過週期數 $k$，
+$\sigma_x(k)=\sqrt{k}\,\sigma_T$，其中 $\sigma_T=\texttt{PLL.defaults.sigmaC2C}/\sqrt2\approx21.2$ fs。
+log–log 軸；$\tfrac12$ 斜率是隨機漫步的指紋。</p>
+
+<div class="note">
+  <span class="callout-t">前往第 2 頁</span>
+  <p style="margin:.2em 0 0">時域中的隨機漫步就是頻域中的 white FM。第 2 頁會把這個唯一
+  數值 $\sigma_{\mathrm{VCO,c2c}}$ 轉換成自由運行的相位雜訊頻譜
+  $S_{\phi,\mathrm{VCO}}(f)=\dfrac{(2\pi f_0)^2 D}{(2\pi f)^2}$，其中
+  $D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$——這條標準的 $-20$ dB/dec 斜線，其位準正好
+  由我們在此定義的每週期抖動所固定。從那裡開始，每一種迴路都只是對該
+  頻譜做的一個高通。</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+
+  // ---- Chart (a): free-running random walk (ps vs VCO cycle) + ±√k·σ_T envelope ----
+  var sim = PLL.rwInjectionSim({});           // engine: series.none is the free-running walk (ps)
+  var k = sim.t;                              // VCO cycle index (even cycles)
+  var walk = sim.series.none;                // timing error in ps
+
+  var sigT_s = PLL.defaults.sigmaC2C / Math.SQRT2;  // per-period jitter [s]
+  var sigT_ps = sigT_s * 1e12;
+  var envUp = k.map(function (kk) { return Math.sqrt(kk) * sigT_ps; });
+  var envDn = k.map(function (kk) { return -Math.sqrt(kk) * sigT_ps; });
+
+  PLLCharts.plot('rwIllustration', [
+    {
+      x: k, y: walk, mode: 'lines', name: 'free-running TIE',
+      line: { color: C.conv, width: 1.6 }
+    },
+    {
+      x: k, y: envUp, mode: 'lines', name: '+√k·σ_T (1σ)',
+      line: { color: C.injpll, width: 1.3, dash: 'dash' }
+    },
+    {
+      x: k, y: envDn, mode: 'lines', name: '−√k·σ_T (1σ)',
+      line: { color: C.injpll, width: 1.3, dash: 'dash' }, showlegend: false
+    }
+  ], {
+    title: 'Free-running accumulation: timing error is a random walk',
+    x: { title: 'VCO cycle  k' },
+    y: { title: 'timing error  x  [ps]' },
+    legendH: true
+  });
+
+  // ---- Chart (b): accumulated-jitter RMS vs k, free-running ∝ √k ----
+  var kk = [], rms = [];
+  var kmax = 1e6;
+  for (var i = 0; i < 200; i++) {
+    var kv = Math.pow(10, (i / 199) * Math.log10(kmax));  // 1 → 1e6, log-spaced
+    if (kv < 1) kv = 1;
+    kk.push(kv);
+    rms.push(Math.sqrt(kv) * sigT_ps * 1000);             // ps → fs
+  }
+
+  PLLCharts.plot('jitterScales', [
+    {
+      x: kk, y: rms, mode: 'lines', name: 'free-running  σ_x(k)=√k·σ_T',
+      line: { color: C.conv, width: 2 }
+    }
+  ], {
+    title: 'Accumulated-jitter RMS grows as √k (slope ½, log–log)',
+    x: { type: 'log', title: 'number of elapsed cycles  k' },
+    y: { type: 'log', title: 'accumulated-jitter RMS  σ_x  [fs]' },
+    legendH: true
+  });
+})();
+</script>
+</body>
+</html>

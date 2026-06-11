@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive simulator for all seven PLL architectures with live subharmonic-injection and FIR-fractional-N controls, shareable via the URL.">
+<link rel="icon" href="favicon.svg">
+<title>Interactive Simulator | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="12">
+
+<div class="crumb">Page 12 · drive all seven · injection + FIR controls · shareable URL</div>
+<h1>Interactive Simulator</h1>
+<p class="subtitle">Every curve on this site comes from the same engine you can now drive. Pick an
+architecture, move the sliders, and watch the VCO-jitter ratio, the lock range, the phase trajectory,
+and the spurs respond in real time. Architecture-specific panels appear for the injection-locked PLL and
+the FIR fractional-N PLL. The control state is written to the URL — copy the address bar to share a setup.</p>
+
+<div class="sim-shell">
+  <div class="seg" id="archSeg" style="margin-bottom:14px">
+    <button data-a="conv">Conventional</button>
+    <button data-a="sspll">SSPLL</button>
+    <button data-a="afpll">AFPLL</button>
+    <button data-a="fpec">Fast Phase-Err Corr.</button>
+    <button data-a="mdll">MDLL</button>
+    <button data-a="injpll" class="on">Injection-Locked PLL</button>
+    <button data-a="firfn">FIR Fractional-N</button>
+  </div>
+
+  <div class="seg" id="presetSeg" style="margin-bottom:14px">
+    <span style="font-size:12px;color:var(--ink-dim);align-self:center;margin-right:2px">Presets:</span>
+    <button data-preset="reset">Reset defaults</button>
+    <button data-preset="strong">Strong injection</button>
+    <button data-preset="weak">Weak injection (high K)</button>
+    <button data-preset="pseudo">Pseudo-lock</button>
+    <button data-preset="pvt">PVT unlock</button>
+    <button data-preset="vco">VCO-noise dominant</button>
+    <button data-preset="mdll">MDLL reset</button>
+    <button data-preset="fir">FIR fractional-N</button>
+    <button data-preset="firlow">FIR low rejection</button>
+  </div>
+
+  <h4 style="margin:.2em 0 .6em">System</h4>
+  <div class="ctl-grid">
+    <div class="ctl" title="VCO / output frequency f0"><label>VCO frequency $f_0$ <b id="vf0">20.0 GHz</b></label><input id="f0" type="range" min="1" max="40" step="0.5" value="20"></div>
+    <div class="ctl" title="Multiplication / subharmonic ratio N = f0 / f_ref"><label>Subharmonic ratio $N$ <b id="vN">20</b></label><input id="N" type="range" min="2" max="64" step="1" value="20"></div>
+    <div class="ctl" title="Reference frequency, derived as f0 / N"><label>Reference $f_{\mathrm{ref}}=f_0/N$ <b id="vfref">1.00 GHz</b></label><input id="frefDisp" type="range" min="0" max="1" step="0.01" value="0" disabled></div>
+    <div class="ctl" title="PLL loop bandwidth — the VCO-noise high-pass corner for conv/SSPLL"><label>Loop bandwidth $f_{\mathrm{BW}}$ <b id="vfBW">2.0 MHz</b></label><input id="fBW" type="range" min="0.2" max="50" step="0.1" value="2"></div>
+    <div class="ctl" title="Free-running VCO cycle-to-cycle jitter — the single number that sets the whole VCO phase-noise line"><label>VCO c2c jitter $\sigma_{\mathrm{c2c}}$ <b id="vc2c">30 fs</b></label><input id="sigmaC2C" type="range" min="5" max="100" step="1" value="30"></div>
+    <div class="ctl" title="Input-referred noise (reference + PFD/CP + divider); rises with loop bandwidth"><label>Input noise $\sigma_{\mathrm{in}}$ <b id="vin">60 fs</b></label><input id="sigmaIn" type="range" min="10" max="200" step="2" value="60"></div>
+    <div class="ctl" title="Tank quality factor Q — sets the injection lock range (Eq. 7)"><label>Tank quality $Q$ <b id="vQ">10</b></label><input id="Q" type="range" min="3" max="30" step="1" value="10"></div>
+    <div class="ctl" title="AFPLL feedforward factor A_ff (and FPEC β = A_ff + 1): extends the effective VCO-suppression corner"><label>AFPLL $A_{\mathrm{ff}}$ / FPEC $\beta$ <b id="vAff">3 / 4</b></label><input id="Aff" type="range" min="0" max="12" step="0.5" value="3"></div>
+  </div>
+
+  <div id="injSection">
+  <h4 style="margin:1.1em 0 .5em;display:flex;justify-content:space-between;align-items:center">
+    <span>Injection locking</span>
+    <label class="switch" style="text-transform:none;letter-spacing:0;font-size:13px">
+      <input type="checkbox" id="injEnable" checked> injection enabled</label>
+  </h4>
+  <div class="ctl-grid injonly" id="injPanel">
+    <div class="ctl" title="Injection / oscillation current ratio — stronger injection widens the lock range"><label>Injection strength $I_{\mathrm{inj}}/I_{\mathrm{osc}}$ <b id="vistr">0.50</b></label><input id="istr" type="range" min="0.02" max="0.85" step="0.01" value="0.50"></div>
+    <div class="ctl" title="Lock range f_L derived from Eq. 7 — the VCO-noise suppression corner"><label>Lock range $f_L$ (derived) <b id="vfL">— MHz</b></label><input id="fLdisp" type="range" min="0" max="1" step="0.01" value="0" disabled></div>
+    <div class="ctl" title="PVT frequency offset Δf between the VCO and the injection harmonic; beyond f_L the loop pseudo-locks"><label>PVT offset $\Delta f$ <b id="vdf">0 MHz</b></label><input id="dfreq" type="range" min="-60" max="60" step="0.5" value="0"></div>
+    <div class="ctl" title="Injection-source (reference-edge) jitter — sets the in-band floor (×N)"><label>Injection-source jitter $\sigma_{\mathrm{inj}}$ <b id="vsinj">3 fs</b></label><input id="sigmaInj" type="range" min="0" max="40" step="0.5" value="3"></div>
+    <div class="ctl" title="Injection pulse width as a fraction of the VCO period"><label>Pulse width / $T_{\mathrm{vco}}$ <b id="vpw">0.50</b></label><input id="pw" type="range" min="0.1" max="1" step="0.02" value="0.5"></div>
+    <div class="ctl" title="Injection timing skew θ0 — reduces the effective restoring force ω_inj = ωL·cosθ0"><label>Timing skew $\theta$ <b id="vskew">0°</b></label><input id="skew" type="range" min="-90" max="90" step="1" value="0"></div>
+    <div class="ctl" title="Injection / reference spur level at f_ref offset"><label>Injection spur level <b id="vspur">−46 dBc</b></label><input id="spur" type="range" min="-80" max="-20" step="1" value="-46"></div>
+    <div class="ctl" title="Force the fully-destructive case → the loop wanders across the lock range (pseudo-locking)"><label class="switch" style="margin-top:18px"><input type="checkbox" id="pseudo"> force pseudo-locking</label></div>
+  </div>
+  </div>
+
+  <div id="firSection" style="display:none">
+  <h4 style="margin:1.1em 0 .5em">FIR fractional-N</h4>
+  <div class="ctl-grid">
+    <div class="ctl" title="FIR rejection of the ΔΣ quantization noise at f_ref/2 — the paper achieves 62 dB"><label>FIR rejection at $f_{\mathrm{REF}}/2$ <b id="vfrej">62 dB</b></label><input id="firRej" type="range" min="20" max="80" step="1" value="62"></div>
+    <div class="ctl" title="Enabled loop bandwidth as a fraction of f_ref (the paper: f_ref/4)"><label>Enabled BW / $f_{\mathrm{REF}}$ <b id="vfbwf">0.25</b></label><input id="firBWfrac" type="range" min="0.05" max="0.4" step="0.01" value="0.25"></div>
+  </div>
+  </div>
+
+  <div class="readout" id="readout"></div>
+</div>
+
+<div id="mainPN" class="chart tall"></div>
+<p class="figcap"><b>Output phase noise</b> — selected architecture (color) vs conventional (grey) vs the
+free-running VCO (dashed). For the injection-locked PLL the corner sits at $f_L$; for the FIR
+fractional-N PLL at $f_{\mathrm{REF}}/4$.</p>
+
+<div id="injNote" class="warnbox" style="display:none">
+  <span class="callout-t">Note</span>
+  Charts 1–3 and 6 below always illustrate the <b>injection-locked PLL</b> (lock range, phase
+  trajectory, injection strength, spurs) regardless of the architecture selected above — they are the
+  injection-specific phenomena. Select <b>Injection-Locked PLL</b> for the matching readout, or
+  <b>FIR Fractional-N</b> for its own two charts.
+</div>
+
+<div class="chartgrid" id="chartGrid">
+  <div>
+    <div id="lockChart" class="chart short"></div>
+    <p class="figcap"><b>1 · Lock range vs injection strength</b> (Eqs. 6–7). Marker = current strength.</p>
+  </div>
+  <div>
+    <div id="adlerChart" class="chart short"></div>
+    <p class="figcap"><b>2 · Phase-error trajectory</b> $\theta(t)$ under the current $\Delta f$ / pseudo setting.</p>
+  </div>
+  <div>
+    <div id="jvsChart" class="chart short"></div>
+    <p class="figcap"><b>3 · Jitter vs injection strength.</b> Marker = current $a_{\mathrm{inj}}$.</p>
+  </div>
+  <div>
+    <div id="rwChart" class="chart short"></div>
+    <p class="figcap"><b>4 · PLL-only vs injection-only vs PLL+injection</b> (random walk, RMS in legend).</p>
+  </div>
+  <div>
+    <div id="mdllChart" class="chart short"></div>
+    <p class="figcap"><b>5 · Injection-Locked PLL vs MDLL</b> — soft pull vs hard reset on the same walk.</p>
+  </div>
+  <div>
+    <div id="spurChart" class="chart short"></div>
+    <p class="figcap"><b>6 · Spur / deterministic jitter</b> — carrier, injection spur, and pseudo-lock tones.</p>
+  </div>
+</div>
+
+<div class="chartgrid" id="firCharts" style="display:none">
+  <div>
+    <div id="firBwTrap" class="chart short"></div>
+    <p class="figcap"><b>A · The fractional-N bandwidth trap.</b> VCO jitter falls with BW; the ΔΣ residual
+    (set by the FIR rejection) is the floor. The FIR lets the optimum move far right. <code>PLL.totalJitterCurve('firfn')</code>.</p>
+  </div>
+  <div>
+    <div id="firRejChart" class="chart short"></div>
+    <p class="figcap"><b>B · Minimum jitter vs FIR rejection.</b> Below ≈50 dB the ΔΣ residual dominates;
+    the paper's 62 dB sits on the knee. Marker = current rejection. <code>PLL.optimumBW('firfn',{firRej_dB})</code>.</p>
+  </div>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  var C = PLL.COLORS, L = PLL.LABELS, DIM = PLLCharts.DIM;
+  var arch = 'injpll', injOn = true, pseudoOn = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var drawn = {};
+  var CTRL = ['f0', 'N', 'fBW', 'sigmaC2C', 'sigmaIn', 'Q', 'Aff', 'istr', 'dfreq', 'sigmaInj', 'pw', 'skew', 'spur', 'firRej', 'firBWfrac'];
+
+  function react(div, traces, opts) {
+    if (!drawn[div]) { PLLCharts.plot(div, traces, opts); drawn[div] = true; }
+    else Plotly.react(div, traces, PLLCharts.baseLayout(opts), PLLCharts.CONFIG);
+  }
+
+  function params() {
+    var f0 = +$('f0').value * 1e9, N = +$('N').value, fref = f0 / N;
+    return {
+      f0: f0, N: N, fref: fref, fBW: +$('fBW').value * 1e6,
+      sigmaC2C: +$('sigmaC2C').value * 1e-15, sigmaIn: +$('sigmaIn').value * 1e-15,
+      sigmaInj: +$('sigmaInj').value * 1e-15, Q: +$('Q').value,
+      Aff: +$('Aff').value, betaFpec: +$('Aff').value + 1,
+      IinjOverIosc: +$('istr').value, dFreq: +$('dfreq').value * 1e6,
+      pulseW: +$('pw').value, thetaSkew: +$('skew').value * Math.PI / 180,
+      injEnable: injOn, refSpur_dBc: +$('spur').value, pseudoMode: pseudoOn,
+      firRej_dB: +$('firRej').value, firBWfrac: +$('firBWfrac').value
+    };
+  }
+
+  function syncLabels(p) {
+    $('vf0').textContent = (p.f0 / 1e9).toFixed(1) + ' GHz';
+    $('vN').textContent = p.N;
+    $('vfref').textContent = (p.fref / 1e9).toFixed(2) + ' GHz';
+    $('vfBW').textContent = (p.fBW / 1e6).toFixed(1) + ' MHz';
+    $('vc2c').textContent = (p.sigmaC2C * 1e15).toFixed(0) + ' fs';
+    $('vin').textContent = (p.sigmaIn * 1e15).toFixed(0) + ' fs';
+    $('vQ').textContent = p.Q;
+    $('vAff').textContent = p.Aff + ' / ' + (p.Aff + 1);
+    $('vistr').textContent = p.IinjOverIosc.toFixed(2);
+    $('vfL').textContent = (PLL.fL(p) / 1e6).toFixed(1) + ' MHz';
+    $('vdf').textContent = (p.dFreq / 1e6).toFixed(1) + ' MHz';
+    $('vsinj').textContent = (p.sigmaInj * 1e15).toFixed(0) + ' fs';
+    $('vpw').textContent = p.pulseW.toFixed(2);
+    $('vskew').textContent = (+$('skew').value).toFixed(0) + '°';
+    $('vspur').textContent = p.refSpur_dBc + ' dBc';
+    $('vfrej').textContent = p.firRej_dB.toFixed(0) + ' dB';
+    $('vfbwf').textContent = p.firBWfrac.toFixed(2) + '  (' + (p.firBWfrac * p.fref / 1e6).toFixed(0) + ' MHz)';
+  }
+
+  function readout(p) {
+    var k = PLL.kArch(arch, p), sv = PLL.sigmaVco(arch, p);
+    var opt = PLL.optimumBW(arch, p), sm = PLL.spurModel(p), fl = PLL.fL(p);
+    var r;
+    if (arch === 'firfn') {
+      var dsm = PLL.defaults.sigmaDSMbase * Math.pow(10, -p.firRej_dB / 20);
+      r = [
+        ['Selected', L[arch]],
+        ['K = σ_VCO/σ_c2c', k.toFixed(2)],
+        ['σ_PLL,VCO', (sv * 1e15).toFixed(0) + ' fs'],
+        ['σ_total,min', (opt.sigmaTotalMin * 1e15).toFixed(0) + ' fs'],
+        ['f_BW,opt', (opt.fBWopt / 1e6).toFixed(1) + ' MHz'],
+        ['Enabled BW (f_REF·frac)', (p.firBWfrac * p.fref / 1e6).toFixed(0) + ' MHz'],
+        ['FIR rejection', p.firRej_dB.toFixed(0) + ' dB'],
+        ['ΔΣ residual floor', (dsm * 1e15).toFixed(0) + ' fs']
+      ];
+    } else {
+      var sel = arch === 'injpll'
+        ? (sm.locked ? '<span class="tag good">locked</span>' : '<span class="tag bad">unlocked → pseudo</span>')
+        : '';
+      if (pseudoOn && arch === 'injpll') sel = '<span class="tag bad">pseudo-locking</span>';
+      r = [
+        ['Selected', L[arch]],
+        ['K = σ_VCO/σ_c2c', k.toFixed(2)],
+        ['σ_PLL,VCO', (sv * 1e15).toFixed(0) + ' fs'],
+        ['σ_total,min', (opt.sigmaTotalMin * 1e15).toFixed(0) + ' fs'],
+        ['f_BW,opt', (opt.fBWopt / 1e6).toFixed(1) + ' MHz'],
+        ['Lock range f_L', (fl / 1e6).toFixed(1) + ' MHz'],
+        ['a_inj', PLL.aInj(p).toFixed(3)],
+        ['ω_inj/2π', (sm.wInjEff_Hz / 1e6).toFixed(1) + ' MHz'],
+        ['Pseudo tone Δ', (sm.pseudoToneSpacing_Hz / 1e6).toFixed(2) + ' MHz']
+      ];
+      var extra = sel ? '<div class="r"><span>Injection state</span>' + sel + '</div>' : '';
+      $('readout').innerHTML = r.map(function (x) { return '<div class="r"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + extra;
+      return;
+    }
+    $('readout').innerHTML = r.map(function (x) { return '<div class="r"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
+  }
+
+  function mainPN(p) {
+    var sel = PLL.phaseNoise(arch, p), cv = PLL.phaseNoise('conv', p);
+    var traces = [
+      { x: sel.f, y: sel.free, name: 'free-running VCO', mode: 'lines', line: { color: '#5c6b7a', width: 1.4, dash: 'dash' } },
+      { x: cv.f, y: cv.L, name: 'Conventional', mode: 'lines', line: { color: C.conv, width: 1.8 } },
+      { x: sel.f, y: sel.L, name: L[arch], mode: 'lines', line: { color: C[arch], width: 2.6 } }
+    ];
+    var shapes = [PLLCharts.vline(p.fBW, C.conv)];
+    if (arch === 'injpll' && injOn) shapes.push(PLLCharts.vline(PLL.fL(p), C.injpll, 'dash'));
+    if (arch === 'firfn') shapes.push(PLLCharts.vline(p.firBWfrac * p.fref, C.firfn, 'dash'));
+    react('mainPN', traces, { x: { type: 'log', title: 'Offset frequency (Hz)' },
+      y: { title: 'L(f) (dBc/Hz)' }, legendH: true, shapes: shapes });
+  }
+
+  function lockChart(p) {
+    var d = PLL.lockRangeVsStrength(p);
+    react('lockChart', [
+      { x: d.r, y: d.fL_fund.map(function (v) { return v / 1e6; }), name: 'fundamental', mode: 'lines', line: { color: '#6b7a8a', width: 1.6 } },
+      { x: d.r, y: d.fL_sub.map(function (v) { return v / 1e6; }), name: 'subharmonic (N=' + p.N + ')', mode: 'lines', line: { color: C.injpll, width: 2.4 } },
+      { x: [p.IinjOverIosc], y: [PLL.lockRange(p) / 2 / Math.PI / 1e6], mode: 'markers', marker: { color: '#fff', size: 9 }, showlegend: false }
+    ], { x: { title: 'I_inj / I_osc' }, y: { title: 'f_L (MHz)', type: 'log' }, legendH: true });
+  }
+
+  function adlerChart(p) {
+    function deg(s) { return s.theta.map(function (v) { return v * 180 / Math.PI; }); }
+    function ns(s) { return s.t.map(function (v) { return v * 1e9; }); }
+    var s = PLL.adlerSim(p);
+    var col = s.state === 'locked' ? C.mdll : s.state === 'pseudo' ? '#ff6b6b' : '#ffcc66';
+    react('adlerChart', [
+      { x: ns(s), y: deg(s), mode: 'lines', line: { color: col, width: 2.2 }, name: s.state }
+    ], { x: { title: 'time (ns)' }, y: { title: 'θ (deg)' }, showlegend: false,
+         annotations: [PLLCharts.ann(ns(s)[Math.floor(s.t.length * 0.5)], 0.92, s.state.toUpperCase(), col)] });
+  }
+
+  function jvsChart(p) {
+    var d = PLL.jitterVsStrength(p), a = PLL.aInj(p);
+    var sigAtA = p.sigmaC2C / Math.SQRT2 * Math.sqrt(p.N / (a * (2 - a))) / p.sigmaC2C;
+    react('jvsChart', [
+      { x: d.a, y: d.ratio, mode: 'lines', line: { color: C.injpll, width: 2.4 }, name: 'σ/σ_c2c' },
+      { x: [a], y: [sigAtA], mode: 'markers', marker: { color: '#fff', size: 9 }, showlegend: false }
+    ], { x: { title: 'a_inj' }, y: { title: 'σ_PLL,VCO,inj / σ_c2c' }, showlegend: false });
+  }
+
+  function rwCharts(p) {
+    var d = PLL.rwInjectionSim(p);
+    react('rwChart', [
+      { x: d.t, y: d.series.conv, name: 'PLL only (' + d.rms.conv.toFixed(2) + ')', mode: 'lines', line: { color: C.conv, width: 1.5 } },
+      { x: d.t, y: d.series.inj, name: 'injection only (' + d.rms.inj.toFixed(2) + ')', mode: 'lines', line: { color: '#9b8cff', width: 1.5 } },
+      { x: d.t, y: d.series.pllInj, name: 'PLL + injection (' + d.rms.pllInj.toFixed(2) + ')', mode: 'lines', line: { color: C.injpll, width: 2.2 } }
+    ], { x: { title: 'VCO cycle' }, y: { title: 'timing error (ps)' }, legendH: true });
+    react('mdllChart', [
+      { x: d.t, y: d.series.pllInj, name: 'PLL+injection (' + d.rms.pllInj.toFixed(2) + ')', mode: 'lines', line: { color: C.injpll, width: 2.2 } },
+      { x: d.t, y: d.series.mdll, name: 'MDLL reset (' + d.rms.mdll.toFixed(2) + ')', mode: 'lines', line: { color: C.mdll, width: 2 } },
+      { x: d.t, y: d.series.none, name: 'free (' + d.rms.none.toFixed(2) + ')', mode: 'lines', line: { color: '#5c6b7a', width: 1.2, dash: 'dot' } }
+    ], { x: { title: 'VCO cycle' }, y: { title: 'timing error (ps)' }, legendH: true });
+  }
+
+  function spurChart(p) {
+    var sm = PLL.spurModel(p), frefM = p.fref / 1e6;
+    var xs = [], ys = [];
+    function stem(off, lvl) { xs.push(off, off, null); ys.push(-120, lvl, null); }
+    stem(0, 0);
+    if (injOn) { stem(frefM, p.refSpur_dBc); stem(-frefM, p.refSpur_dBc); }
+    if (pseudoOn && injOn) {
+      var sp = sm.pseudoToneSpacing_Hz / 1e6;
+      for (var kk = 1; kk <= 6; kk++) { var lv = -28 - kk * 6; stem(kk * sp, lv); stem(-kk * sp, lv); }
+    }
+    var traces = [{ x: xs, y: ys, mode: 'lines', line: { color: C.injpll, width: 1.6 }, name: 'tones' },
+      { x: [-frefM * 1.15, frefM * 1.15], y: [-118, -118], mode: 'lines', line: { color: DIM, width: 1, dash: 'dot' }, name: 'noise floor' }];
+    var anns = injOn ? [PLLCharts.ann(frefM, 0.5, 'inj spur', C.injpll)] : [];
+    if (pseudoOn && injOn) anns.push(PLLCharts.ann(sm.pseudoToneSpacing_Hz / 1e6 * 2, 0.78, 'pseudo tones', '#ff6b6b'));
+    react('spurChart', traces, { x: { title: 'offset from carrier (MHz)' }, y: { title: 'dBc', range: [-120, 8] }, showlegend: false, annotations: anns });
+  }
+
+  function firCharts(p) {
+    var c = PLL.totalJitterCurve('firfn', p);
+    react('firBwTrap', [
+      { x: c.fBW.map(function (v) { return v / 1e6; }), y: c.vco.map(function (v) { return v * 1e15; }), name: 'VCO (falls)', mode: 'lines', line: { color: C.conv, width: 2 } },
+      { x: c.fBW.map(function (v) { return v / 1e6; }), y: c.fBW.map(function () { return Math.sqrt(c.floor2) * 1e15; }), name: 'ΔΣ residual floor', mode: 'lines', line: { color: '#ff6b6b', width: 1.6, dash: 'dot' } },
+      { x: c.fBW.map(function (v) { return v / 1e6; }), y: c.total.map(function (v) { return v * 1e15; }), name: 'total', mode: 'lines', line: { color: C.firfn, width: 2.6 } }
+    ], { x: { type: 'log', title: 'Loop bandwidth (MHz)' }, y: { title: 'jitter (fs)', range: [0, 400] }, legendH: true });
+    var rej = [], sig = [];
+    for (var r = 20; r <= 80; r += 2) { rej.push(r); sig.push(PLL.optimumBW('firfn', Object.assign({}, p, { firRej_dB: r })).sigmaTotalMin * 1e15); }
+    react('firRejChart', [
+      { x: rej, y: sig, mode: 'lines', line: { color: C.firfn, width: 2.6 }, name: 'σ_total,min' },
+      { x: [p.firRej_dB], y: [PLL.optimumBW('firfn', p).sigmaTotalMin * 1e15], mode: 'markers', marker: { color: '#fff', size: 9 }, showlegend: false }
+    ], { x: { title: 'FIR rejection at f_REF/2 (dB)' }, y: { title: 'σ_total,min (fs)' }, showlegend: false });
+  }
+
+  function toHash() {
+    var parts = ['a=' + arch, 'inj=' + (injOn ? 1 : 0), 'ps=' + (pseudoOn ? 1 : 0)];
+    CTRL.forEach(function (id) { if ($(id)) parts.push(id + '=' + $(id).value); });
+    try { history.replaceState(null, '', '#' + parts.join('&')); } catch (e) {}
+  }
+  function fromHash() {
+    var h = location.hash.replace(/^#/, ''); if (!h) return;
+    var kv = {}; h.split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) kv[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+    if (kv.a && C[kv.a]) arch = kv.a;
+    CTRL.forEach(function (id) { if (kv[id] != null && $(id)) $(id).value = kv[id]; });
+    if (kv.inj != null) { injOn = kv.inj === '1'; $('injEnable').checked = injOn; }
+    if (kv.ps != null) { pseudoOn = kv.ps === '1'; $('pseudo').checked = pseudoOn; }
+    setArch(arch);
+  }
+
+  function render() {
+    var p = params();
+    syncLabels(p); readout(p);
+    var isInj = arch === 'injpll', isFir = arch === 'firfn';
+    $('injSection').style.display = isInj ? '' : 'none';
+    $('firSection').style.display = isFir ? '' : 'none';
+    $('chartGrid').style.display = isFir ? 'none' : '';
+    $('firCharts').style.display = isFir ? '' : 'none';
+    $('injNote').style.display = (!isInj && !isFir) ? '' : 'none';
+    $('chartGrid').style.opacity = isInj ? '1' : '0.82';
+    mainPN(p);
+    if (isFir) { firCharts(p); }
+    else { lockChart(p); adlerChart(p); jvsChart(p); rwCharts(p); spurChart(p); }
+    toHash();
+  }
+
+  function setArch(a) {
+    arch = a;
+    Array.prototype.forEach.call(document.querySelectorAll('#archSeg button'), function (x) {
+      x.classList.toggle('on', x.getAttribute('data-a') === a);
+    });
+  }
+  function setVals(o) { Object.keys(o).forEach(function (k) { if ($(k)) $(k).value = o[k]; }); }
+  function injReset() { injOn = true; pseudoOn = false; $('injEnable').checked = true; $('pseudo').checked = false; $('injPanel').classList.remove('off'); }
+  var PRESETS = {
+    reset:  function () { setArch('injpll'); injReset(); setVals({ f0: 20, N: 20, fBW: 2, sigmaC2C: 30, sigmaIn: 60, Q: 10, Aff: 3, istr: 0.50, dfreq: 0, sigmaInj: 3, pw: 0.5, skew: 0, spur: -46, firRej: 62, firBWfrac: 0.25 }); },
+    strong: function () { setArch('injpll'); injReset(); setVals({ istr: 0.80, dfreq: 0, sigmaInj: 2, Q: 10 }); },
+    weak:   function () { setArch('injpll'); injReset(); setVals({ istr: 0.06, dfreq: 0, sigmaInj: 3 }); },
+    pseudo: function () { setArch('injpll'); injOn = true; pseudoOn = true; $('injEnable').checked = true; $('pseudo').checked = true; $('injPanel').classList.remove('off'); setVals({ istr: 0.40, dfreq: 8, skew: 60 }); },
+    pvt:    function () { setArch('injpll'); injReset(); setVals({ istr: 0.40, dfreq: 45 }); },
+    vco:    function () { setVals({ sigmaC2C: 80, sigmaIn: 20 }); },
+    mdll:   function () { setArch('mdll'); setVals({ N: 20, fBW: 2, sigmaC2C: 30 }); },
+    fir:    function () { setArch('firfn'); setVals({ firRej: 62, firBWfrac: 0.25, sigmaC2C: 40, sigmaIn: 60 }); },
+    firlow: function () { setArch('firfn'); setVals({ firRej: 35, firBWfrac: 0.25 }); }
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('#presetSeg button'), function (b) {
+    b.addEventListener('click', function () { PRESETS[b.getAttribute('data-preset')](); render(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#archSeg button'), function (b) {
+    b.addEventListener('click', function () { setArch(b.getAttribute('data-a')); render(); });
+  });
+  CTRL.forEach(function (id) { $(id).addEventListener('input', render); });
+  $('injEnable').addEventListener('change', function () { injOn = this.checked; $('injPanel').classList.toggle('off', !injOn); render(); });
+  $('pseudo').addEventListener('change', function () { pseudoOn = this.checked; render(); });
+
+  fromHash();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive study comparing seven PLL architectures by how hard each suppresses VCO phase noise, grounded in Lee & Wang 2009 JSSC.">
+<link rel="icon" href="favicon.svg">
+<title>Seven PLL Architectures — VCO-Noise Suppression Compared</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="00">
+
+<div class="hero">
+  <div class="crumb">Interactive study · grounded in Lee &amp; Wang, IEEE JSSC 2009</div>
+  <h1>Seven PLL Architectures, one question:<br>how hard does each one suppress VCO phase noise?</h1>
+  <p class="subtitle">A free-running VCO accumulates phase like a random walk. Every architecture
+  here truncates that walk differently — and pays a different price. We reduce all seven to a single
+  comparable number, <span class="eqbadge">$K_{\mathrm{arch}}=\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$</span>,
+  then re-open input noise and let each loop pick its optimum bandwidth.</p>
+</div>
+
+<div class="key">
+  <span class="callout-t">The seven architectures</span>
+  <p style="margin:.3em 0 0">
+  <span class="chip c-conv"></span><b>Conventional PLL</b> ·
+  <span class="chip c-sspll"></span><b>SSPLL</b> (sub-sampling) ·
+  <span class="chip c-afpll"></span><b>AFPLL</b> (analog feedforward) ·
+  <span class="chip c-fpec"></span><b>Fast Phase-Error Correction</b> (switched-loop-filter) ·
+  <span class="chip c-mdll"></span><b>MDLL</b> (multiplying DLL) ·
+  <span class="chip c-injpll"></span><b>Injection-Locked PLL</b> (subharmonic) ·
+  <span class="chip c-firfn"></span><b>FIR Fractional-N PLL</b> (digital ΔΣ-noise filter).</p>
+</div>
+
+<div class="note">
+  <span class="callout-t">The spine — one formula, seven corners</span>
+  <p style="margin:.2em 0 0">Each loop imposes a high-pass on VCO phase with an effective corner
+  $f_{c,\mathrm{arch}}$. The output VCO jitter is then</p>
+  $$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+  <p style="margin:.4em 0 0">The architecture changes <em>where</em> the corner sits — the loop
+  bandwidth, the reset rate, or (for injection locking) the lock range — not the $\sqrt{f_0/f_c}$ law.</p>
+</div>
+
+<h2 style="border:none">The punchline, up front</h2>
+<p class="subtitle" style="margin-top:0">At a fixed loop bandwidth, here is how much of the VCO's
+cycle-to-cycle jitter each architecture lets through ($K_{\mathrm{arch}}$, lower is better) at the
+canonical 20-GHz / $N{=}20$ operating point. The full story is on
+<a href="10-fixed-bandwidth.html">Page 10</a>.</p>
+<div id="heroK" class="chart short"></div>
+<p class="figcap">MDLL and the injection-locked PLL break away because their suppression corner is the
+reset rate / injection lock range, not the loop bandwidth. <code>PLL.jitterRatioTable</code>.</p>
+
+<h2 style="border:none">Read in order</h2>
+<div class="cards">
+  <a class="card" href="01-jitter-definitions.html"><span class="pg">Page 1</span><h3>Jitter Definitions</h3><p>Period, cycle-to-cycle, long-term, and how they relate.</p></a>
+  <a class="card" href="02-c2c-to-phase-noise.html"><span class="pg">Page 2</span><h3>C2C Jitter → Phase Noise</h3><p>The random-walk model that turns one number into a $1/f^2$ spectrum.</p></a>
+  <a class="card" href="03-conventional-pll.html"><span class="pg">Page 3</span><h3>Conventional PLL</h3><p>The baseline high-pass and the master jitter formula derived.</p></a>
+  <a class="card" href="04-sspll.html"><span class="pg">Page 4</span><h3>SSPLL — Gao 2009</h3><p>Sub-sampling kills PD/CP noise, lets bandwidth rise.</p></a>
+  <a class="card" href="05-afpll.html"><span class="pg">Page 5</span><h3>AFPLL / Feedforward</h3><p>Analog feedforward extends the effective suppression corner.</p></a>
+  <a class="card" href="06-fpec.html"><span class="pg">Page 6</span><h3>Fast Phase-Error Correction</h3><p>Switched-loop-filter / fast correction dynamics.</p></a>
+  <a class="card" href="07-mdll.html"><span class="pg">Page 7</span><h3>MDLL</h3><p>Hard edge replacement truncates the random walk every $N$ cycles.</p></a>
+  <a class="card" href="08-injection-locked.html"><span class="pg">Page 8</span><h3>Injection-Locked PLL — Lee 2009</h3><p>Subharmonic injection pulling + PLL: the deep dive.</p></a>
+  <a class="card" href="09-fir-fractional-n.html"><span class="pg">Page 9</span><h3>FIR Fractional-N PLL — Kong 2018</h3><p>A digital FIR kills the ΔΣ noise so the bandwidth can reach $f_{\mathrm{REF}}/4$.</p></a>
+  <a class="card" href="10-fixed-bandwidth.html"><span class="pg">Page 10</span><h3>Fixed-BW Comparison</h3><p>All seven $K_{\mathrm{arch}}$ side by side, same bandwidth.</p></a>
+  <a class="card" href="11-optimum-bandwidth.html"><span class="pg">Page 11</span><h3>Optimum-BW with Input Noise</h3><p>Re-open input noise; each loop picks its best bandwidth.</p></a>
+  <a class="card" href="12-simulator.html"><span class="pg">Page 12</span><h3>Interactive Simulator</h3><p>Drive all seven — including live injection-locking controls.</p></a>
+  <a class="card" href="13-appendix.html"><span class="pg">Page 13</span><h3>Code &amp; Formula Appendix</h3><p>Every equation and the full simulation engine.</p></a>
+  <a class="card" href="14-references.html"><span class="pg">Page 14</span><h3>References &amp; Further Reading</h3><p>The source paper for every architecture, plus foundational theory.</p></a>
+</div>
+
+<div class="paper">
+  <span class="callout-t">Architecture 6 is grounded in a specific paper</span>
+  Jri Lee and Huaide Wang, <a href="https://cc.ee.ntu.edu.tw/~jrilee/publications/Subharmonic_PLL_J.pdf" target="_blank" rel="noopener">“Study of Subharmonically Injection-Locked PLLs,”</a>
+  <em>IEEE Journal of Solid-State Circuits</em>, vol. 44, no. 5, pp. 1539–1553, May 2009. Two 20-GHz CMOS
+  PLLs achieving 149-fs and 85-fs RMS jitter. We treat the injection-locked PLL as injection locking
+  <em>and</em> a PLL loop running simultaneously — <strong>not</strong> an MDLL, <strong>not</strong> an
+  SSPLL, and <strong>not</strong> a bare injection-locked oscillator.
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  var rows = PLL.jitterRatioTable({}), C = PLL.COLORS, L = PLL.LABELS;
+  PLLCharts.plot('heroK', [{
+    type: 'bar', orientation: 'h',
+    x: rows.map(function (r) { return r.K; }).reverse(),
+    y: rows.map(function (r) { return L[r.arch]; }).reverse(),
+    marker: { color: rows.map(function (r) { return C[r.arch]; }).reverse() },
+    text: rows.map(function (r) { return r.K.toFixed(2); }).reverse(),
+    textposition: 'outside', cliponaxis: false
+  }], { x: { title: 'K = σ_PLL,VCO / σ_VCO,c2c   (lower is better)' }, y: {},
+        showlegend: false, margin: { l: 150, r: 40, t: 16, b: 48 } });
+})();
+</script>
+</body>
+</html>

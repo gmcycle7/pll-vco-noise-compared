@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Fast phase-error correction / switched-loop-filter PLL: transiently widening the loop for fast correction at low steady-state noise.">
+<link rel="icon" href="favicon.svg">
+<title>Fast Phase-Error Correction / Switched-Loop-Filter PLL | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="06">
+
+<div class="crumb">Architecture 4 of 6 · loop-driven correction</div>
+<h1>Fast Phase-Error Correction PLL<br>Switched-Loop-Filter dynamics</h1>
+<p class="subtitle">Detect a large phase error, momentarily <strong>widen</strong> the loop to null it,
+then collapse back to a narrow, low-noise filter for steady state. The trick is to decouple the
+<em>speed</em> of correction from the <em>noise bandwidth</em> of the locked loop — buying part of a
+direct VCO-suppression boost without permanently admitting input noise.</p>
+
+<div class="key">
+  <span class="callout-t">The one number for this page</span>
+  <p style="margin:.2em 0 0">During correction the effective VCO-suppression corner is
+  $(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$. With the site default $\beta_{\mathrm{fpec}}=4$ and the
+  canonical operating point $f_0=20\ \mathrm{GHz}$, $f_{\mathrm{ref}}=1\ \mathrm{GHz}$, $N=20$,
+  $f_{\mathrm{BW}}=2\ \mathrm{MHz}$:</p>
+  $$ K_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}}}
+     = 0.141\sqrt{\frac{20\,\mathrm{GHz}}{5\cdot 2\,\mathrm{MHz}}} \approx 6.31, $$
+  <p style="margin:.4em 0 0">i.e. $0.45\times$ the conventional $K_{\mathrm{conv}}\approx 14.1$ — the same
+  $\sqrt{f_0/f_c}$ law, with the corner pushed from $2\ \mathrm{MHz}$ to $10\ \mathrm{MHz}$.</p>
+</div>
+
+<h2>The mechanism: two filters, one loop</h2>
+<p>A conventional loop has a single fixed loop-filter $R$/$C$ that sets one bandwidth $f_{\mathrm{BW}}$.
+That single choice is a compromise: wide enough to suppress VCO phase noise fast, narrow enough not to
+let too much PFD/CP/reference noise through, and below the $f_{\mathrm{BW}}&lt;f_{\mathrm{ref}}/20$ stability
+ceiling. The fast phase-error-correction (FPEC) / switched-loop-filter PLL refuses that single
+compromise. It runs <em>two</em> effective regimes:</p>
+<ul>
+  <li><strong>Correction regime (transient).</strong> When a phase-error detector flags a large error —
+  at startup, after a frequency hop, or on a fractional-$N$ phase step — the loop filter is switched
+  (smaller $R$, paralleled $C$, or a parallel fast-charge branch) so the effective bandwidth jumps to
+  $(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$. The VCO phase trajectory is pulled toward zero error far
+  faster than the narrow loop could manage.</li>
+  <li><strong>Steady-state regime (locked).</strong> Once the error is inside a window, the filter
+  switches back to the narrow, low-noise configuration at $f_{\mathrm{BW}}$, so the long-term phase-noise
+  floor is set by the <em>quiet</em> loop, not the wide one.</li>
+</ul>
+<p>Because the master formula is driven entirely by the effective high-pass corner $f_{c,\mathrm{arch}}$,
+the headline gain is captured by raising that corner during the correction window. SPEC §3.1 encodes this
+as $f_{c,\mathrm{fpec}}=(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$ with the same first-order-high-pass
+constant $c=1/\sqrt{16\pi}\approx 0.141$ as the conventional, SSPLL, and AFPLL loops.</p>
+
+<div class="note">
+  <span class="callout-t">Same law, moved corner</span>
+  $$ \sigma_{\mathrm{PLL,VCO,fpec}} = K_{\mathrm{fpec}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}}}. $$
+  <p style="margin:.4em 0 0">FPEC is a <strong>partial direct VCO-suppression</strong> mechanism: it widens
+  the effective suppression corner (like AFPLL), it does not lower the input-referred PD/CP noise (unlike
+  SSPLL). The structural sibling is AFPLL — there the multiplier is $1+A_{\mathrm{ff}}$; here it is
+  $1+\beta_{\mathrm{fpec}}$.</p>
+</div>
+
+<h2>Effect on output phase noise</h2>
+<p>The chart below overlays the FPEC output phase-noise profile against the conventional baseline at the
+canonical operating point, both pulled directly from the engine. The wider correction corner pushes the
+crossover where the high-passed VCO $1/f^2$ tail re-emerges out by a factor $(1+\beta_{\mathrm{fpec}})=5$,
+lowering the integrated VCO-noise contribution to $0.45\times$ the conventional value.</p>
+
+<div id="fpecPN" class="chart"></div>
+<p class="figcap">Output phase noise <code>PLL.phaseNoise('fpec',{})</code> vs
+<code>PLL.phaseNoise('conv',{})</code> at $f_0=20\ \mathrm{GHz}$, $N=20$, $f_{\mathrm{BW}}=2\ \mathrm{MHz}$.
+The dashed line marks the conventional corner $f_{\mathrm{BW}}=2\ \mathrm{MHz}$; the dotted line marks the
+widened correction corner $(1+\beta_{\mathrm{fpec}})f_{\mathrm{BW}}=10\ \mathrm{MHz}$. The grey curve is the
+free-running VCO $1/f^2$ reference.</p>
+
+<h2>Why it settles faster: the correction transient</h2>
+<p>The same corner that lowers the noise sets the <em>speed</em> of error nulling. A first-order loop nulls
+a phase error with an envelope $e^{-2\pi f_c t}$, so the correction time constant is $\tau = 1/(2\pi f_c)$.
+Switching the corner from $f_{\mathrm{BW}}$ to $(1+\beta_{\mathrm{fpec}})f_{\mathrm{BW}}$ shrinks $\tau$ by
+the same factor of $5$. The chart below is an <strong>illustrative, conceptual</strong> view of that: two
+decaying phase-error envelopes, the narrow steady-state bandwidth versus the wide correction bandwidth,
+sharing the same initial error.</p>
+
+<div id="fpecSettle" class="chart"></div>
+<p class="figcap"><strong>Conceptual.</strong> Phase-error decay envelopes $e^{-2\pi f_c t}$ for the narrow
+steady-state corner $f_c=f_{\mathrm{BW}}=2\ \mathrm{MHz}$ vs the wide correction corner
+$f_c=(1+\beta_{\mathrm{fpec}})f_{\mathrm{BW}}=10\ \mathrm{MHz}$. Not an engine transient — it visualizes why
+switching to the wide filter nulls a detected error $\sim 5\times$ faster, then the loop returns to the
+quiet narrow filter. Real switching adds a charge-injection glitch at the switch instant (not modeled here).</p>
+
+<p>This faster nulling is exactly what makes FPEC attractive for <strong>fast settling combined with low
+jitter</strong>, and for cleaning up <strong>fractional-$N$ spurs</strong>: the deterministic phase pattern
+of a fractional divider can be driven down quickly by the fast-correction branch each time it accumulates,
+without paying the steady-state noise penalty of a permanently wide loop.</p>
+
+<h2>The penalties</h2>
+<p>Nothing about switching a loop filter is free. The cost ledger:</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Penalty</th><th>Origin</th><th>Severity</th></tr></thead>
+  <tbody>
+    <tr><td>Correction transient / glitch</td><td>The act of widening then collapsing the loop is itself a
+      disturbance; the loop rings as it re-settles into the narrow regime.</td><td><span class="tag mid">mid</span></td></tr>
+    <tr><td>Switched-filter charge injection</td><td>Switching $R$/$C$ (or a parallel fast branch) injects
+      charge onto the control node, producing a control-voltage step and a frequency/phase artifact.</td><td><span class="tag mid">mid</span></td></tr>
+    <tr><td>Control complexity</td><td>A phase-error detector, threshold logic, and the switching network
+      must be designed, timed, and made robust against false triggers.</td><td><span class="tag mid">mid</span></td></tr>
+    <tr><td>Benefit window</td><td>The wide-corner $K_{\mathrm{fpec}}$ applies <em>during and after</em> the
+      correction window. In quiescent steady state the loop is back at $f_{\mathrm{BW}}$; the headline gain is
+      a property of the correction events, not a permanent free lunch.</td><td><span class="tag mid">mid</span></td></tr>
+  </tbody>
+</table>
+</div>
+<div class="warnbox">
+  <span class="callout-t">Read the benefit honestly</span>
+  $K_{\mathrm{fpec}}\approx 6.31$ is the <em>effective</em> corner achieved by the fast-correction mechanism.
+  It is a real reduction in VCO-noise sensitivity relative to a fixed narrow loop, but it is delivered
+  through transient widening — so its value is greatest precisely where errors are large and frequent (startup,
+  hops, fractional-$N$ patterns) and the steady-state floor stays governed by the quiet narrow filter.
+</div>
+
+<h2>FPEC is loop-driven — not injection locking</h2>
+<p>This distinction is load-bearing for the whole comparison, so state it plainly. In FPEC the correction
+is <strong>internal and loop/filter-driven</strong>: an on-chip phase-error detector reacts to a measured
+error and reconfigures the loop filter. The correction acts <em>through</em> the existing PLL feedback path —
+PFD → charge pump → (switched) loop filter → VCO. It is a faster version of the same negative feedback.</p>
+<p>Injection-locked PLLs (Page 8) work on a different physical principle entirely. There, the
+<strong>oscillator itself is pulled</strong> by external, reference-derived injection pulses — an Adler-type
+restoring force $\dfrac{d\theta}{dt}=\Delta\omega-\omega_L\sin\theta$ acting on the VCO phase directly,
+with an effective corner $\approx f_L$ (the lock range) set by injection strength, tank $Q$, and the
+subharmonic ratio — <em>not</em> by the loop filter. FPEC reconfigures a feedback loop; injection locking
+adds a second, parallel correction force on the oscillator node.</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th></th><th><span class="chip c-fpec"></span>FPEC / switched-loop-filter</th><th><span class="chip c-injpll"></span>Injection-locked PLL (Page 8)</th></tr></thead>
+  <tbody>
+    <tr><td>What is corrected</td><td>Loop / filter reconfigured</td><td>Oscillator phase pulled directly</td></tr>
+    <tr><td>Driven by</td><td>Internal detected phase error</td><td>External reference-derived pulses</td></tr>
+    <tr><td>Acts through</td><td>The PLL feedback path (PFD/CP/filter/VCO)</td><td>A parallel injection force on the tank</td></tr>
+    <tr><td>Effective corner</td><td>$(1+\beta_{\mathrm{fpec}})f_{\mathrm{BW}}$ (transient)</td><td>$\approx f_L$ (lock range)</td></tr>
+    <tr><td>Headline $K$</td><td>$\approx 6.31$</td><td>$\approx 3.99$ ($f_L=25\ \mathrm{MHz}$)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>FPEC final card (SPEC §11)</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Question</th><th>Answer for FPEC / switched-loop-filter</th></tr></thead>
+  <tbody>
+    <tr><td>(1) $K_{\mathrm{arch}}$ at fixed BW</td>
+      <td>$K_{\mathrm{fpec}}=0.141\sqrt{f_0/((1+\beta)f_{\mathrm{BW}})}\approx \mathbf{6.31}$
+      (rel. to conv $\approx 0.45$), corner $(1+\beta)f_{\mathrm{BW}}=10\ \mathrm{MHz}$.</td></tr>
+    <tr><td>(2) $F_{\mathrm{arch}}$ at optimum BW</td>
+      <td>$F_{\mathrm{fpec}}=\sqrt2\,(AB/(1+\beta))^{1/4}$ — the conventional optimum scaled by the
+      correction factor through $A\to A/(1+\beta)$.</td></tr>
+    <tr><td>(3) Direct VCO reduction vs input-noise only</td>
+      <td><span class="tag good">partial direct</span> — extends the VCO-suppression corner (does not lower
+      input-referred PD/CP noise).</td></tr>
+    <tr><td>(4) Main penalty</td>
+      <td>Correction transient / switched-filter artifact (charge injection, glitch); plus control complexity.</td></tr>
+    <tr><td>(5) Best scenario</td>
+      <td><strong>Fast settling + low jitter</strong>; fractional-$N$ spur cleanup via fast correction.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="key">
+  <span class="callout-t">Where FPEC sits in the ranking (SPEC §9)</span>
+  <p style="margin:.2em 0 0">Best → worst VCO suppression at fixed BW:
+  <strong>MDLL ≲ InjPLL ≪ FPEC ≲ AFPLL ≪ SSPLL ≈ Conventional.</strong> FPEC ($K\approx 6.31$,
+  rel $0.45$) edges just past AFPLL ($K\approx 7.05$, rel $0.50$) because $1+\beta_{\mathrm{fpec}}=5$
+  exceeds $1+A_{\mathrm{ff}}=4$ at the site defaults — but both are firmly behind the discrete-reset
+  (MDLL) and injection-pulling (InjPLL) mechanisms.</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+  var p = {};                                   // canonical defaults: f0=20G, fref=1G, N=20, fBW=2M
+
+  // ---- (a) phase noise: fpec vs conv ----
+  var pnF = PLL.phaseNoise('fpec', p);
+  var pnC = PLL.phaseNoise('conv', p);
+  var fBW = PLL.fcArch('conv', p);              // 2 MHz
+  var fcFpec = PLL.fcArch('fpec', p);           // (1+beta)*fBW = 10 MHz
+  PLLCharts.plot('fpecPN', [
+    { x: pnC.f, y: pnC.free, mode:'lines', name:'free-running VCO',
+      line:{ color:'#5c6b7a', width:1.3, dash:'dot' } },
+    { x: pnC.f, y: pnC.L, mode:'lines', name:'Conventional',
+      line:{ color:C.conv, width:2.4 } },
+    { x: pnF.f, y: pnF.L, mode:'lines', name:'FPEC (switched filter)',
+      line:{ color:C.fpec, width:2.4 } }
+  ], {
+    x:{ type:'log', title:'offset frequency f (Hz)' },
+    y:{ title:'L(f) (dBc/Hz)' },
+    legendH:true,
+    shapes:[ PLLCharts.vline(fBW, C.conv, 'dash'), PLLCharts.vline(fcFpec, C.fpec, 'dot') ],
+    annotations:[
+      PLLCharts.ann(fBW, 0.06, 'f_BW = 2 MHz', C.conv),
+      PLLCharts.ann(fcFpec, 0.16, '(1+β)f_BW = 10 MHz', C.fpec)
+    ]
+  });
+
+  // ---- (b) conceptual settling: narrow vs wide effective BW ----
+  // envelopes exp(-2π f_c t); f_c = fBW (narrow) and (1+β)fBW (wide).
+  var fcN = fBW, fcW = fcFpec;
+  var tauW = 1/(2*Math.PI*fcW);                 // wide time constant
+  var tEnd = 6*Math.PI/( (2*Math.PI)*fcN );     // a few narrow time-constants of span
+  var np = 240, tN = [], yN = [], yW = [];
+  for (var i=0;i<np;i++){
+    var t = tEnd * i/(np-1);
+    tN.push(t*1e9);                             // ns
+    yN.push(Math.exp(-2*Math.PI*fcN*t));
+    yW.push(Math.exp(-2*Math.PI*fcW*t));
+  }
+  PLLCharts.plot('fpecSettle', [
+    { x:tN, y:yN, mode:'lines', name:'narrow loop  f_c = f_BW (2 MHz)',
+      line:{ color:C.conv, width:2.4 } },
+    { x:tN, y:yW, mode:'lines', name:'wide correction  f_c = (1+β)f_BW (10 MHz)',
+      line:{ color:C.fpec, width:2.6 } }
+  ], {
+    x:{ title:'time after detected error (ns)' },
+    y:{ title:'normalized phase error  e^{−2π f_c t}', range:[0,1.02] },
+    legendH:true,
+    annotations:[ PLLCharts.ann(tauW*1e9, 0.5,
+      'wide τ = 1/(2π·10 MHz) ≈ '+(tauW*1e9).toFixed(1)+' ns', C.fpec) ]
+  });
+})();
+</script>
+</body>
+</html>

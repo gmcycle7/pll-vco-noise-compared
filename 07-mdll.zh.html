@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="倍頻 DLL：每隔 N 個邊緣就替換一次，以截斷累積的 VCO 隨機漫步，其中 K = 0.5*sqrt(N)。">
+<link rel="icon" href="favicon.svg">
+<title>MDLL 深入剖析 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="07" data-lang="zh">
+
+<!-- CONTENT -->
+<div class="crumb">第 7 頁 · 硬重置架構 · 為第 8 頁的注入對比鋪陳</div>
+<h1>MDLL — 倍頻延遲鎖定迴路</h1>
+<p class="subtitle">每隔 $N$ 個振盪器邊緣就丟棄一個，並以一個乾淨的、由參考訊號衍生的邊緣取代之。
+這個單一動作會<em>將累積的 VCO 相位誤差重置為零</em>，每個參考週期重置一次——它不是濾除隨機漫步，
+而是<strong>截斷</strong>它。其結果是在低至中等 $N$ 之下，本研究中最直接的 VCO 雜訊抑制器，
+而其 jitter 卻違反直覺地隨 $\sqrt N$ <em>增長</em>,且由重置速率 $f_{\mathrm{ref}}$ 決定,
+而非由迴路頻寬決定。</p>
+
+<div class="paper">
+  <span class="callout-t">立論依據</span>
+  R. Farjad-Rad <em>et al.</em>, “A Low-Power Multiplying DLL for Low-Jitter Multigigahertz Clock
+  Generation in Highly Integrated Digital Chips,” <em>IEEE J. Solid-State Circuits</em>, vol. 37, no. 12,
+  pp. 1804–1812, Dec. 2002 — 這是在環形振盪器中引入週期性邊緣替換的經典 MDLL。另見 Ye、Helal
+  <em>et al.</em> 的 MDLL 改良研究（數位 MDLL 與邊緣替換突波校正）。我們建模<em>理想硬重置</em>
+  （多工器完美地替換邊緣),然後再加入多工器失配懲罰 $r_{\mathrm{mux}}$。
+</div>
+
+<h2>機制:一個負責替換、而非校正的多工器</h2>
+<p>MDLL 是一個運行於 $f_0 = N f_{\mathrm{ref}}$ 的環形（或延遲線）振盪器,其迴路每個參考週期會被多工器
+切斷一次。在 $N-1$ 個週期內,環形電路自由運行,將其自身延遲的邊緣回授至輸入端。到了第 $N$ 個週期,
+多工器<em>改為選取參考邊緣</em>,將一個乾淨、低 jitter 的轉態強制送入環形電路。由於參考邊緣攜帶的是
+參考訊號的相位——而非環形電路累積的漂移——環形電路的相位誤差會在那一瞬間被消滅。迴路中的 DLL 部分
+只是微調每級的延遲,使被替換的邊緣落在自由運行邊緣原本應出現的位置,藉此抑制確定性的毛刺;它
+<em>並不</em>決定雜訊轉移特性。</p>
+
+<div class="key">
+  <span class="callout-t">核心觀念</span>
+  <p style="margin:.2em 0 0">傳統 PLL 對 VCO 相位施加<em>高通</em>:低頻漂移會被衰減但永遠不會歸零。
+  MDLL 則施加<em>週期性硬重置</em>:每隔 $T_{\mathrm{ref}} = N\,T_{\mathrm{vco}}$,累積的相位就會被
+  <em>精確地</em>設定為參考相位。隨機漫步每秒從零重新開始 $f_{\mathrm{ref}}$ 次。</p>
+</div>
+
+<p>這是本研究全程採用的經典工作點:$f_0 = 20\;\mathrm{GHz}$、$f_{\mathrm{ref}} = 1\;\mathrm{GHz}$、
+$N = 20$、$f_{\mathrm{BW}} = 2\;\mathrm{MHz}$。請注意,重置速率 $f_{\mathrm{ref}} = 1\;\mathrm{GHz}$
+比迴路頻寬<em>大 500&times;</em>——這正是為什麼 MDLL 的 VCO 雜訊轉折點落在 $\approx f_{\mathrm{ref}}$
+而且完全與 $f_{\mathrm{BW}}$ 無關。</p>
+
+<h2>推導 $K_{\mathrm{mdll}}$:對截斷的隨機漫步取平均</h2>
+<p>在兩次重置之間,環形電路累積了一段自由運行的隨機漫步。每個 VCO 週期變異數會增加每週期 jitter
+$\sigma_T^2$,其中</p>
+$$ \sigma_T = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>因此,在上次重置後第 $k$ 個週期,累積的時序誤差變異數為</p>
+$$ \operatorname{Var}\big[x(k)\big] = k\,\sigma_T^2, \qquad k = 1,2,\dots,N. $$
+<p>一個參考週期內的輸出邊緣會均勻地取樣這個逐漸增長的變異數,因此 MDLL 輸出的均方 jitter 就是
+$k\sigma_T^2$ 在 $k = 1..N$ 上的<em>平均值</em>:</p>
+$$ \sigma_{\mathrm{PLL,VCO,mdll}}^2 = \frac{1}{N}\sum_{k=1}^{N} k\,\sigma_T^2
+   = \frac{N+1}{2}\,\sigma_T^2 . $$
+<p>取平方根並代入 $\sigma_T = \sigma_{\mathrm{VCO,c2c}}/\sqrt2$:</p>
+$$ \sigma_{\mathrm{PLL,VCO,mdll}} \approx \sqrt{\tfrac{N+1}{2}}\;\sigma_T
+   \approx \frac{\sqrt N}{2}\,\sigma_{\mathrm{VCO,c2c}}
+   \;\Rightarrow\; K_{\mathrm{mdll}} \approx \tfrac12\sqrt{N\,r_{\mathrm{mux}}}. $$
+<p>因子 $r_{\mathrm{mux}}\!\ge\!1$ 涵蓋了一般週期與被替換週期之間的多工器失配
+(理想情況 $r_{\mathrm{mux}}=1$,有失配時最高可達 $\approx 1.5$)。在經典工作點,使用理想多工器時,</p>
+
+<div class="note">
+  <span class="callout-t">來自引擎的數值</span>
+  <p style="margin:.2em 0 0"><code>PLL.kArch('mdll',{N:20})</code> 回傳 $K_{\mathrm{mdll}} = 2.24$,相較於
+  同一工作點的 $K_{\mathrm{conv}} = 0.141\sqrt{f_0/f_{\mathrm{BW}}} = 14.1$——MDLL 的
+  輸出 VCO jitter 是傳統值的 <strong>0.16&times;</strong>。當多工器失配
+  $r_{\mathrm{mux}}=1.5$ 時,它上升至 $K_{\mathrm{mdll}} = 2.74$(仍為傳統值的 0.19&times;)。</p>
+</div>
+
+<p>有兩點值得細究。首先,這是一個<em>離散重置</em>的結果:常數是 $\tfrac12$,而不是一階高通架構的
+$c_{\mathrm{arch}} = 1/\sqrt{16\pi}\approx0.141$。重置歸零的是一個變異數的鋸齒波,而非經過濾波的尾部。
+其次,有效轉折點為 $f_{c,\mathrm{mdll}} \approx f_{\mathrm{ref}}$——也就是重置速率——而 $f_{\mathrm{BW}}$
+並未出現。DLL 的頻寬只需追蹤緩慢的頻率/溫度漂移;對於 VCO 相位雜訊,它<em>毫無作用</em>。</p>
+
+<h3>為什麼 jitter 隨 $\sqrt N$ 增長</h3>
+<p>較高的 $N$ 意味著兩次重置之間有更多自由運行的週期,因此在被截斷之前,漫步會漂移得更遠——
+這便是 $\sqrt N$ 增長的由來。這與傳統 PLL 恰好相反,其 $K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}$
+在固定 $f_{\mathrm{BW}}$ 與 $f_0$ 之下與 $N$ 無關。下方的圖表透過引擎掃描 $N$,直接展示這條定律。</p>
+
+<div id="mdllK" class="chart"></div>
+<p class="figcap"><b>圖 1 — $K_{\mathrm{mdll}}$ 隨 $\sqrt N$ 增長。</b>由
+<code>PLL.kArch('mdll',{N:v})</code> 對 $N$ 掃描而得,並附上 $K_{\mathrm{conv}}$(水平、與 $N$ 無關)作為
+參照。MDLL 只在 $N$ 維持於低至中等時才占優勢:在經典 $N=20$,
+$K_{\mathrm{mdll}}=2.24 \ll K_{\mathrm{conv}}=14.1$,但隨著 $N$ 上升,差距會縮小,因為兩次重置之間累積的
+週期變多了。虛線標記位於經典 $N=20$ 處。</p>
+
+<h2>觀察重置如何截斷漫步</h2>
+<p>看清此機制最清楚的方式,是用<em>同一筆雜訊抽樣</em>運行全部三條時序軌跡並疊加比較。引擎的
+<code>PLL.rwInjectionSim()</code> 會對自由運行環形電路(<code>none</code>:純隨機漫步)、傳統漏積分器迴路
+(<code>conv</code>)以及理想 MDLL 硬重置(<code>mdll</code>:每 $N$ 個週期設為零)分別積分逐週期遞迴式。</p>
+
+<div id="mdllRW" class="chart"></div>
+<p class="figcap"><b>圖 2 — 每 $N$ 個週期的硬重置。</b>時序誤差(ps)對 VCO 週期,
+取自 <code>PLL.rwInjectionSim()</code>。<span style="color:#9fb0c0">自由運行</span>會無界擴散
+(一個 Wiener 過程)。<span style="color:#9fb0c0">傳統</span>經過高通濾波——緩慢的漂移被衰減,但軌跡
+從未回到零。<span style="color:#7ee0c0">MDLL</span> 每 $N=20$ 個週期被精確強制歸零,因此累積誤差永遠不會
+超過一個參考週期份量的漫步:變異數呈週期性鋸齒波。RMS 讀數取自模擬的 <code>.rms</code> 物件。</p>
+
+<div class="readout" id="mdllReadout">computing RMS values…</div>
+
+<p>這種截斷是全面且瞬時的,而非漸進的。這正是它與本研究中其他所有架構的根本差異:傳統迴路、AFPLL、
+FPEC 與注入鎖定都是<em>衰減</em>累積相位;唯有 MDLL 是<em>抹除</em>它。</p>
+
+<h3>各項代價:多工器失配、突波與重置 DJ</h3>
+<p>硬重置並非免費。三項代價界定了 MDLL 的實際適用範圍。</p>
+<ul>
+  <li><b>邊緣替換突波。</b>被替換的週期在電氣上永遠無法與一般週期完全相同——其上升時間、閾值,以及
+  通過多工器的延遲都不一樣。這種以 $f_{\mathrm{ref}}$ 重複的週期性失配,會在參考偏移處產生一個
+  <em>確定性參考突波</em>。這是一個結構性、而非隨機的諧音:它在取平均後依然存在,並設下一個受突波限制的
+  底線,與隨機 jitter 的優勢無關。</li>
+  <li><b>多工器失配 $\to r_{\mathrm{mux}}$。</b>同樣的一般對被替換的失配,也會使隨機 jitter 放大
+  $\sqrt{r_{\mathrm{mux}}}$ 倍(理想為 $1$,最高可達 $\approx1.5$),也就是
+  $K_{\mathrm{mdll}}=\tfrac12\sqrt{N\,r_{\mathrm{mux}}}$ 中的那個因子。</li>
+  <li><b>重置時序誤差 / DJ。</b>若被替換的邊緣未能精確落在自由運行邊緣原本應出現的位置,重置就會在每個
+  週期注入一個確定性的時序階躍——這是一種有界的確定性 jitter,必須以校正來歸零。這正是 MDLL 棘手之處:
+  每級延遲必須調校到讓替換無縫接合。</li>
+</ul>
+
+<div class="warnbox">
+  <span class="callout-t">實務限制</span>
+  <p style="margin:.2em 0 0">MDLL 幾乎總是<strong>以環形/延遲線為基礎</strong>——迴路必須能被打開以接入一個
+  外來邊緣,而 LC 諧振槽會抗拒這一點。它們需要一個乾淨的週期性參考邊緣與細緻的延遲校正。其回報是在
+  低至中等 $N$ 之下,可獲得強勁且與頻寬無關的直接 VCO 抑制;其代價則是突波、DJ,以及隨 $N$ 增長的
+  $\sqrt N$ 天花板。</p>
+</div>
+
+<h2>關鍵對比:硬重置 vs. 軟性注入拉引</h2>
+<p>MDLL 與<a href="08-injection-locked.zh.html">第 8 頁</a>的注入鎖定 PLL 都會削減累積的 VCO 相位誤差——
+但兩者的數學本質截然不同,而將兩者混為一談,正是這個領域中最常見的單一錯誤。</p>
+
+<div class="tablewrap">
+<table>
+<thead>
+<tr><th></th>
+  <th><span class="chip c-mdll"></span>MDLL — 硬重置</th>
+  <th><span class="chip c-injpll"></span>注入鎖定 PLL — 軟性拉引</th></tr>
+</thead>
+<tbody>
+<tr><td><b>對邊緣的動作</b></td>
+  <td>多工器以一個乾淨的參考邊緣<em>替換</em>第 $N$ 個邊緣</td>
+  <td>注入脈衝<em>擾動</em>振盪器相位,使其朝參考靠攏</td></tr>
+<tr><td><b>對累積相位的效果</b></td>
+  <td><strong>理想重置</strong>:誤差每 $N$ 個週期被<em>精確地</em>設為零——截斷隨機漫步</td>
+  <td><strong>有限的每脈衝校正</strong>:誤差乘上 $(1-\alpha_{\mathrm{inj}})$——一個 AR(1) 極點,從不歸零</td></tr>
+<tr><td><b>支配數學</b></td>
+  <td>取平均的截斷漫步:$\sigma^2 = \tfrac{N+1}{2}\sigma_T^2$</td>
+  <td>AR(1) 穩態:$\sigma^2 \approx \dfrac{N\sigma_T^2}{\alpha_{\mathrm{inj}}(2-\alpha_{\mathrm{inj}})}$</td></tr>
+<tr><td><b>有效轉折點</b></td>
+  <td>$f_{c}\approx f_{\mathrm{ref}}$(重置速率)</td>
+  <td>$f_{c}\approx f_{L}$(鎖定範圍),$f_L = \tfrac12\alpha_{\mathrm{inj}}(2-\alpha_{\mathrm{inj}})f_{\mathrm{ref}}$</td></tr>
+<tr><td><b>$K$ 形式</b></td>
+  <td>$K_{\mathrm{mdll}}=\tfrac12\sqrt{N\,r_{\mathrm{mux}}}\approx 2.24$</td>
+  <td>$K_{\mathrm{inj}}=0.141\sqrt{f_0/f_L}\approx 3.99$ &nbsp;<span class="tag mid">受源雜訊設下底線</span></td></tr>
+<tr><td><b>極限情況</b></td>
+  <td>—(永遠是理想重置)</td>
+  <td>當 $\alpha_{\mathrm{inj}}\to1$:$\sigma\to\sigma_T\sqrt N$,<em>趨近</em>MDLL 但<strong>永遠無法達到</strong>理想重置</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warnbox">
+  <span class="callout-t">不要把兩者畫上等號</span>
+  <p style="margin:.2em 0 0">注入拉引是一種<em>有限的每脈衝校正</em>,它在<em>鎖定範圍之內</em>抑制相位雜訊
+  ——一個極點為 $1-\alpha_{\mathrm{inj}}$ 的一階 AR(1) 過程。它<strong>並非</strong>理想重置。MDLL 的硬性
+  多工器替換是 $\alpha_{\mathrm{inj}}\to1$ 的極限,而注入鎖定只能漸進地追逐它。兩者都會在每個參考週期
+  截斷累積的相位誤差;一個靠抹除,另一個靠指數式拉引。</p>
+</div>
+
+<h3>MDLL 最終答案卡(SPEC §11)</h3>
+<div class="tablewrap">
+<table>
+<thead><tr><th>問題(SPEC §11)</th><th>MDLL 答案</th></tr></thead>
+<tbody>
+<tr><td><b>(1) 固定 BW 下的 $K_{\mathrm{arch}}$</b></td>
+  <td>$K_{\mathrm{mdll}}=\tfrac12\sqrt{N} = 2.24$,在 $N=20$(理想多工器);為傳統值的 $0.16\times$</td></tr>
+<tr><td><b>(2) 最佳 BW 下的 $F_{\mathrm{arch}}$</b></td>
+  <td>$F = \sqrt{\big(\tfrac{\sqrt N}{2}\sigma_{c2c}\big)^2 + \sigma_{\mathrm{ref}}^2 + \sigma_{\mathrm{mux}}^2}$ —— VCO 項是固定的,BW 只追蹤頻率</td></tr>
+<tr><td><b>(3) 直接降低 VCO?</b></td>
+  <td><span class="tag good">是 —— 直接</span>重置截斷的是 VCO 隨機漫步本身,而不僅是輸入端參考的雜訊</td></tr>
+<tr><td><b>(4) 主要代價</b></td>
+  <td>多工器失配($r_{\mathrm{mux}}$)、邊緣替換參考突波、重置時序 DJ;高 $N$ 時的 $\sqrt N$ 底線</td></tr>
+<tr><td><b>(5) 最佳情境</b></td>
+  <td>在有乾淨週期性參考邊緣可用的情況下,於<b>低至中等 $N$</b> 進行環形 VCO 時脈倍頻</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="key">
+  <span class="callout-t">MDLL 在排名中的位置</span>
+  <p style="margin:.2em 0 0">在固定頻寬下(SPEC §9),由最佳到最差的 VCO 抑制為
+  <b>MDLL ≲ InjPLL ≪ FPEC ≲ AFPLL ≪ SSPLL ≈ Conventional</b>。在經典 $N=20$ 之下,MDLL 是檯面上最強的
+  VCO 雜訊抑制器——前提是 $N$ 維持得夠低,使 $\sqrt N$ 天花板與邊緣替換突波不致成為主導。</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---- Figure 2: random walk + conventional + MDLL hard reset ----
+  var rw = PLL.rwInjectionSim({});
+  var tracesRW = [
+    { x: rw.t, y: rw.series.none, mode: "lines", name: "Free-running (random walk)",
+      line: { color: C.conv, width: 1.3, dash: "dot" } },
+    { x: rw.t, y: rw.series.conv, mode: "lines", name: "Conventional (high-pass)",
+      line: { color: "#c9d4df", width: 1.4 } },
+    { x: rw.t, y: rw.series.mdll, mode: "lines", name: "MDLL (hard reset every N)",
+      line: { color: C.mdll, width: 1.9 } }
+  ];
+  PLLCharts.plot("mdllRW", tracesRW, {
+    legendH: true,
+    x: { title: "VCO cycle  (reset every N = 20)" },
+    y: { title: "timing error  x(k)  [ps]" }
+  });
+
+  // RMS readout from the .rms object
+  var ro = document.getElementById("mdllReadout");
+  if (ro) {
+    ro.innerHTML =
+      "RMS timing error over the run (from <code>PLL.rwInjectionSim().rms</code>): " +
+      "<b style='color:" + C.conv + "'>free-running " + rw.rms.none.toFixed(3) + " ps</b> · " +
+      "<b style='color:#c9d4df'>conventional " + rw.rms.conv.toFixed(3) + " ps</b> · " +
+      "<b style='color:" + C.mdll + "'>MDLL " + rw.rms.mdll.toFixed(3) + " ps</b>. " +
+      "The hard reset cuts the accumulated jitter to " +
+      (100 * rw.rms.mdll / rw.rms.none).toFixed(0) + "% of the free-running walk and " +
+      (100 * rw.rms.mdll / rw.rms.conv).toFixed(0) + "% of the conventional loop.";
+  }
+
+  // ---- Figure 1: K_mdll vs N (sqrt(N) growth) with conv reference ----
+  var Nvals = [], kMdll = [], kConv = [];
+  for (var n = 2; n <= 64; n++) {
+    Nvals.push(n);
+    kMdll.push(PLL.kArch("mdll", { N: n }));
+    kConv.push(PLL.kArch("conv", { N: n }));   // N-independent
+  }
+  var Ncanon = 20, kCanon = PLL.kArch("mdll", { N: Ncanon });
+  var tracesK = [
+    { x: Nvals, y: kConv, mode: "lines", name: "K_conv  (N-independent)",
+      line: { color: C.conv, width: 1.6, dash: "dash" } },
+    { x: Nvals, y: kMdll, mode: "lines", name: "K_mdll = ½√N",
+      line: { color: C.mdll, width: 2.2 } },
+    { x: [Ncanon], y: [kCanon], mode: "markers+text", name: "canonical N = 20",
+      marker: { color: C.mdll, size: 9, symbol: "circle-open", line: { width: 2 } },
+      text: ["  N=20, K=" + kCanon.toFixed(2)], textposition: "top right",
+      textfont: { color: C.mdll, size: 11 } }
+  ];
+  PLLCharts.plot("mdllK", tracesK, {
+    legendH: true,
+    x: { title: "subharmonic / multiplication ratio  N" },
+    y: { title: "K = σ_PLL,VCO / σ_VCO,c2c" }
+  });
+})();
+</script>
+</body>
+</html>

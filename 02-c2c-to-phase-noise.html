@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How a single cycle-to-cycle jitter number becomes a 1/f^2 free-running VCO phase-noise spectrum via the random-walk model.">
+<link rel="icon" href="favicon.svg">
+<title>From VCO C2C Jitter to Phase Noise | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="02">
+
+<div class="crumb">Page 2 · Free-running VCO · the random-walk model behind every later page</div>
+<h1>From VCO Cycle-to-Cycle Jitter to Phase Noise</h1>
+<p class="subtitle">A free-running oscillator has no reference to lean on, so its timing error is a
+random walk — a Wiener process whose variance grows without bound. We show that this single picture
+turns <em>one</em> measured number, $\sigma_{\mathrm{VCO,c2c}}$, into an <em>entire</em> phase-noise
+line with the canonical $1/f^2$ (−20 dB/dec) slope. Every architecture in this study is, at bottom, a
+machine for truncating that walk; Page 3 onward simply ask <em>where</em> each one cuts it off.</p>
+
+<div class="key">
+  <span class="callout-t">The punchline first</span>
+  <p style="margin:.2em 0 0">For a free-running VCO the per-cycle timing variance $\sigma_T^2$ is the
+  <em>only</em> degree of freedom. It fixes the diffusion rate $D$, which fixes the timing-jitter PSD,
+  which fixes the phase-noise PSD. So</p>
+  $$ \boxed{\;\sigma_{\mathrm{VCO,c2c}}\;\Longleftrightarrow\;\text{one }1/f^2\text{ free-running phase-noise line}\;} $$
+  <p style="margin:.4em 0 0">The slope is always −20 dB/dec; the <em>level</em> is set entirely by
+  $\sigma_{\mathrm{VCO,c2c}}$. Nothing else about the oscillator enters.</p>
+</div>
+
+<h2>1 · Free-running timing jitter is a Wiener process</h2>
+
+<p>In an isolated oscillator each period is independently perturbed: the tank crosses threshold a
+little early or a little late on every cycle, and — with no feedback to pull it back — that error is
+never forgotten. The absolute timing error $x$ at the $k$-th edge is therefore a sum of independent
+increments, i.e. a discrete <strong>random walk</strong>, and in the continuum a <strong>Wiener
+process</strong>. Its defining property is that variance accumulates <em>linearly in time</em>.</p>
+
+<p>Quantify the per-step increment. The cycle-to-cycle jitter $\sigma_{\mathrm{VCO,c2c}}$ is the RMS
+of the <em>difference</em> of two adjacent periods; the per-period (absolute) jitter is</p>
+
+$$ \sigma_{T}=\frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}, $$
+
+<p>the standard $\sqrt2$ that relates a difference of two independent equal-variance quantities to one
+of them (established on Page 1). The variance added to $x$ per VCO cycle is thus $\sigma_T^2$. Since
+the VCO completes $f_0$ cycles per second, variance accumulates at the rate</p>
+
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 , $$
+
+<p>the <strong>diffusion rate</strong> of the random walk. This $D$ is the entire fingerprint of the
+free-running VCO — a single scalar carrying the units of (time)$^2$/time = time. At the canonical
+operating point ($f_0 = 20\text{ GHz}$, $\sigma_{\mathrm{VCO,c2c}} = 30\text{ fs}$) it evaluates to
+$D = \tfrac12(30\times10^{-15})^2(20\times10^{9}) \approx 9.0\times10^{-18}\,$s.</p>
+
+<div class="note">
+  <span class="callout-t">Why "white-FM"</span>
+  <p style="margin:.2em 0 0">A constant per-cycle <em>timing</em> variance is equivalent to a flat
+  (white) <em>frequency</em>-fluctuation spectrum. Integrating white frequency noise once gives a
+  random-walk phase — the "white-FM" region of Leeson's model. That single integration is exactly the
+  $1/f^2$ phase-noise slope we are about to derive; there are no fitting parameters, only $D$.</p>
+</div>
+
+<h2>2 · From the walk to the timing-jitter PSD</h2>
+
+<p>A Wiener process with diffusion rate $D$ has a one-sided power spectral density that falls as the
+square of frequency. The timing-jitter PSD of the free-running VCO is</p>
+
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2}. $$
+
+<p>The intuition: integrating a white increment process (flat in $f$) introduces one factor of
+$1/(2\pi f)$ in amplitude, hence $1/(2\pi f)^2$ in power. Low-offset (slow) wander is huge; fast
+fluctuations are tiny. The walk has unbounded total variance precisely because $S_{x}$ diverges as
+$f\to0$ — the hallmark of an oscillator with no absolute time reference.</p>
+
+<h2>3 · From timing jitter to phase noise: the $1/f^2$ line</h2>
+
+<p>Excess phase and timing jitter are the same physical quantity in different units. A timing error
+$x$ corresponds to an excess phase</p>
+
+$$ \phi = 2\pi f_0\, x \quad\Longrightarrow\quad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\, S_{x,\mathrm{VCO}}(f)
+   = \frac{(2\pi f_0)^2\, D}{(2\pi f)^2}. $$
+
+<p>Two things to read off. First, the offset dependence is purely $1/f^2$: in decibels that is a
+straight line of slope $-20\text{ dB/dec}$, the <strong>canonical free-running slope</strong>. Second,
+the level is set by $(2\pi f_0)^2 D = (2\pi f_0)^2\cdot\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ —
+i.e. entirely by $\sigma_{\mathrm{VCO,c2c}}$ (with $f_0$ fixed). Change $\sigma_{\mathrm{VCO,c2c}}$
+and the whole line slides vertically; the slope never moves.</p>
+
+<p>Phase-noise data sheets quote the single-sideband ratio $L(f)$ in dBc/Hz, which is the one-sided
+phase PSD halved and put on a log scale:</p>
+
+$$ L(f) = 10\log_{10}\!\left(\frac{S_{\phi,\mathrm{VCO}}(f)}{2}\right)\;[\text{dBc/Hz}]. $$
+
+<p>The chart below plots exactly this $L(f)$ for the canonical VCO, taken straight from the engine's
+free-running output, with the $-20\text{ dB/dec}$ reference slope annotated.</p>
+
+<div id="freePN" class="chart"></div>
+<p class="figcap"><b>Figure 1 — Free-running VCO phase noise.</b> $L(f)$ from
+<code>PLL.phaseNoise('conv',{}).free</code> at the canonical point ($f_0=20$ GHz,
+$\sigma_{\mathrm{VCO,c2c}}=30$ fs). The spectrum is a single straight $1/f^2$ line of slope
+$-20$ dB/dec across the whole offset range — no corner, no floor — because a free-running oscillator
+imposes no high-pass on its own phase. Every later page adds a corner that bends this line.</p>
+
+<div class="key">
+  <span class="callout-t">One number ⇔ one line</span>
+  <p style="margin:.2em 0 0">There is nothing else to specify. Given $f_0$ and the one number
+  $\sigma_{\mathrm{VCO,c2c}}$, the diffusion rate $D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ is fixed,
+  and with it $S_{x,\mathrm{VCO}}$, $S_{\phi,\mathrm{VCO}}$, and the dBc/Hz line $L(f)$. This is why
+  cycle-to-cycle jitter is the right currency for the whole comparison: it is the minimal description
+  of free-running VCO noise.</p>
+</div>
+
+<h2>4 · The level scales with $\sigma_{\mathrm{VCO,c2c}}$, the slope does not</h2>
+
+<p>Because $S_{\phi,\mathrm{VCO}}\propto\sigma_{\mathrm{VCO,c2c}}^2$, doubling the cycle-to-cycle
+jitter raises the entire phase-noise line by $20\log_{10}2\approx6\text{ dB}$ — uniformly, at every
+offset. The second chart overlays the free-running line for three values of $\sigma_{\mathrm{VCO,c2c}}$
+(15, 30, 60 fs), each obtained by re-running the engine with a different <code>sigmaC2C</code>. The
+lines are parallel: every doubling of $\sigma_{\mathrm{VCO,c2c}}$ shifts the line up by 6 dB while the
+$-20\text{ dB/dec}$ slope is preserved exactly.</p>
+
+<div id="pnVsC2C" class="chart"></div>
+<p class="figcap"><b>Figure 2 — Level shifts with $\sigma_{\mathrm{VCO,c2c}}$, slope is invariant.</b>
+Free-running $L(f)$ from <code>PLL.phaseNoise('conv',{sigmaC2C:v}).free</code> for
+$\sigma_{\mathrm{VCO,c2c}}\in\{15,30,60\}$ fs. Each doubling of $\sigma_{\mathrm{VCO,c2c}}$ raises the
+line by $20\log_{10}2\approx6$ dB; all three remain straight $-20$ dB/dec lines. The level is the only
+thing $\sigma_{\mathrm{VCO,c2c}}$ controls.</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>Quantity</th><th>Expression</th><th>Dependence on $\sigma_{\mathrm{VCO,c2c}}$</th></tr></thead>
+<tbody>
+<tr><td>Per-period jitter</td><td>$\sigma_T=\sigma_{\mathrm{VCO,c2c}}/\sqrt2$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}$</td></tr>
+<tr><td>Diffusion rate</td><td>$D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}^2$</td></tr>
+<tr><td>Timing-jitter PSD</td><td>$S_{x,\mathrm{VCO}}(f)=D/(2\pi f)^2$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}^2$</td></tr>
+<tr><td>Phase-noise PSD</td><td>$S_{\phi,\mathrm{VCO}}(f)=(2\pi f_0)^2 D/(2\pi f)^2$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}^2$</td></tr>
+<tr><td>$L(f)$ level shift</td><td>$L(f)=10\log_{10}(S_{\phi,\mathrm{VCO}}/2)$</td><td>$+20\log_{10}$(ratio) dB <span class="tag mid">slope fixed</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>5 · Where this goes next</h2>
+
+<p>The free-running line just derived diverges at low offset — its total integrated variance is
+infinite. No real PLL output looks like this, because every loop watches a clean reference and pulls
+the slow wander back. Mathematically, the loop multiplies $S_{\phi,\mathrm{VCO}}$ by a
+<strong>high-pass</strong> $|H_{\mathrm{hp}}(f)|^2$ that <em>truncates</em> the $1/f^2$ line below an
+effective corner $f_c$, leaving a finite integrated jitter</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+
+<p>That single integral is the spine of the entire site, and it is the subject of Page 3. The only
+thing each architecture changes is <em>where</em> the corner $f_c$ sits — the loop bandwidth, the
+reset rate, or the injection lock range — never the underlying $1/f^2$ line we built here from one
+number.</p>
+
+<div class="note">
+  <span class="callout-t">Forward to Page 3</span>
+  <p style="margin:.2em 0 0">The conventional PLL sets that corner at its loop bandwidth,
+  $f_c=f_{\mathrm{BW}}$, giving the master formula
+  $\sigma_{\mathrm{PLL,VCO,arch}}=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$ with
+  $K_{\mathrm{arch}}=\tfrac{1}{\sqrt{16\pi}}\sqrt{f_0/f_{c,\mathrm{arch}}}$. Page 3 derives the
+  high-pass that bends today's straight line at $f_{\mathrm{BW}}=2$ MHz.</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---- Figure 1: free-running VCO phase noise, canonical point ----
+  var pn = PLL.phaseNoise('conv', {});            // default sigmaC2C = 30 fs
+  var f = pn.f, free = pn.free;
+
+  // reference -20 dB/dec slope anchored on the engine line (two-decade segment)
+  function dbcAt(fq){
+    // pick nearest engine sample for the anchor level
+    var best = 0, bd = Infinity;
+    for (var i=0;i<f.length;i++){ var d=Math.abs(Math.log10(f[i])-Math.log10(fq)); if(d<bd){bd=d;best=i;} }
+    return free[best];
+  }
+  var fA = 1e4, fB = 1e7;                          // slope guide span
+  var yA = dbcAt(fA);
+  var slopeGuide = {
+    x:[fA, fB], y:[yA, yA - 20*Math.log10(fB/fA)],
+    mode:'lines', name:'-20 dB/dec',
+    line:{color:PLLCharts.DIM, width:1.4, dash:'dash'}, hoverinfo:'skip'
+  };
+  var freeTrace = {
+    x:f, y:free, mode:'lines', name:'free-running VCO',
+    line:{color:C.conv, width:2.4},
+    hovertemplate:'%{x:.2s} Hz<br>%{y:.1f} dBc/Hz<extra></extra>'
+  };
+  PLLCharts.plot('freePN', [freeTrace, slopeGuide], {
+    title:'Free-running VCO phase noise  L(f)  —  f0 = 20 GHz, σ_c2c = 30 fs',
+    legendH:true,
+    x:{type:'log', title:'Offset frequency  f  (Hz)'},
+    y:{title:'L(f)  (dBc/Hz)'},
+    annotations:[ PLLCharts.ann(3e5, 0.62, 'slope −20 dB/dec  (1/f²)', PLLCharts.DIM) ]
+  });
+
+  // ---- Figure 2: overlay of free-running line vs σ_c2c ----
+  var vals = [15e-15, 30e-15, 60e-15];
+  var tints = [C.mdll, C.conv, C.injpll];         // distinct architecture palette tints
+  var traces2 = vals.map(function(v, i){
+    var p = PLL.phaseNoise('conv', {sigmaC2C: v});
+    return {
+      x:p.f, y:p.free, mode:'lines',
+      name: Math.round(v*1e15) + ' fs',
+      line:{color:tints[i], width:2.2},
+      hovertemplate: Math.round(v*1e15)+' fs<br>%{x:.2s} Hz<br>%{y:.1f} dBc/Hz<extra></extra>'
+    };
+  });
+  PLLCharts.plot('pnVsC2C', traces2, {
+    title:'Free-running L(f) vs σ_VCO,c2c  —  +6 dB per doubling, slope unchanged',
+    legendH:true,
+    x:{type:'log', title:'Offset frequency  f  (Hz)'},
+    y:{title:'L(f)  (dBc/Hz)'},
+    annotations:[ PLLCharts.ann(2e6, 0.30, 'every ×2 in σ_c2c → +6 dB', PLLCharts.DIM) ]
+  });
+})();
+</script>
+</body>
+</html>

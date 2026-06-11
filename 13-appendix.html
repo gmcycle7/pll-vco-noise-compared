@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Complete formula sheet, seven final-answer cards, and the live simulation-engine source for the seven-PLL comparison.">
+<link rel="icon" href="favicon.svg">
+<title>Code &amp; Formula Appendix | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="13">
+
+<div class="crumb">Page 13 · every equation and the live engine</div>
+<h1>Code &amp; Formula Appendix</h1>
+<p class="subtitle">One place for all the mathematics and the simulation engine that powers every chart
+on this site. The code blocks below are rendered from the <em>running</em> functions via
+<code>Function.prototype.toString()</code> — so what you read is exactly what executed.</p>
+
+<h2>A. Notation</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Symbol</th><th>Meaning</th><th>Symbol</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>$f_0,\,T_{\mathrm{vco}}$</td><td>VCO frequency / period</td><td>$\omega_L,\,f_L$</td><td>injection lock range</td></tr>
+<tr><td>$f_{\mathrm{ref}},\,N$</td><td>reference freq, ratio $f_0/N$</td><td>$\omega_{\mathrm{inj}}$</td><td>injection noise-shaping corner $=\omega_L\cos\theta_0$</td></tr>
+<tr><td>$f_{\mathrm{BW}}$</td><td>PLL loop bandwidth</td><td>$\alpha_{\mathrm{inj}},a_{\mathrm{inj}}$</td><td>per-pulse injection strength</td></tr>
+<tr><td>$\sigma_{\mathrm{VCO,c2c}}$</td><td>free-run VCO cycle-to-cycle jitter</td><td>$I_{\mathrm{inj}},I_{\mathrm{osc}},Q$</td><td>inj/osc currents, tank quality</td></tr>
+<tr><td>$\sigma_T=\sigma_{\mathrm{c2c}}/\sqrt2$</td><td>per-period jitter</td><td>$\Delta\omega$</td><td>free-run vs harmonic offset</td></tr>
+<tr><td>$K_{\mathrm{arch}}$</td><td>$\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$</td><td>$\sigma_{\mathrm{inj}}$</td><td>injection-source jitter</td></tr>
+</tbody></table></div>
+
+<h2>B. Formula sheet</h2>
+<h3>B.1 Free-running VCO (Pages 1–2)</h3>
+$$ \sigma_{\mathrm{VCO,c2c}}=\sqrt2\,\sigma_T,\qquad D=\sigma_T^2 f_0=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0,$$
+$$ S_{x,\mathrm{VCO}}(f)=\frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f)=(2\pi f_0)^2 S_{x,\mathrm{VCO}}(f)=\frac{(2\pi f_0)^2 D}{(2\pi f)^2}\ (1/f^2). $$
+
+<h3>B.2 The master VCO-jitter formula (Page 3 — the spine)</h3>
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty\Big|\tfrac{jf/f_c}{1+jf/f_c}\Big|^2 S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2 f_0}{16\pi f_c},$$
+$$ \boxed{\ \sigma_{\mathrm{PLL,VCO,arch}}=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},\quad
+   K_{\mathrm{arch}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}\ }$$
+
+<h3>B.3 Per-architecture corner $f_{c,\mathrm{arch}}$</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>arch</th><th>$f_{c,\mathrm{arch}}$</th><th>$K_{\mathrm{arch}}$ (canonical)</th></tr></thead>
+<tbody>
+<tr><td>Conventional</td><td>$f_{\mathrm{BW}}$</td><td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}=14.1$</td></tr>
+<tr><td>SSPLL</td><td>$f_{\mathrm{BW}}$</td><td>$=14.1$ (VCO transfer unchanged)</td></tr>
+<tr><td>AFPLL</td><td>$(1+A_{\mathrm{ff}})f_{\mathrm{BW}}$</td><td>$7.1$</td></tr>
+<tr><td>FPEC</td><td>$(1+\beta)f_{\mathrm{BW}}$</td><td>$6.3$</td></tr>
+<tr><td>MDLL</td><td>$\approx f_{\mathrm{ref}}$</td><td>$\tfrac12\sqrt{N\,r_{\mathrm{mux}}}=2.24$</td></tr>
+<tr><td>Injection-Locked PLL</td><td>$\approx f_L$</td><td>$0.141\sqrt{f_0/f_L}=4.0$</td></tr>
+<tr><td>FIR Fractional-N PLL</td><td>$\approx f_{\mathrm{REF}}/4$</td><td>$0.141\sqrt{f_0/(f_{\mathrm{REF}}/4)}=1.26$</td></tr>
+</tbody></table></div>
+<p class="figcap" style="text-align:left">FIR caveat: $K_{\mathrm{firfn}}=1.26$ uses the canonical $f_{\mathrm{REF}}=1$ GHz ($f_{\mathrm{REF}}/4=250$ MHz). At the paper's native 2.4-GHz / 22.6-MHz point $K\approx2.9$ — it rides on $f_{\mathrm{REF}}$.</p>
+
+<h3>B.4 MDLL reset &amp; injection AR(1) (Pages 7–8)</h3>
+$$ \sigma_{\mathrm{mdll}}\approx\sqrt{\tfrac{N+1}{2}}\,\sigma_T\approx\tfrac{\sqrt N}{2}\sigma_{\mathrm{c2c}},\qquad
+   \sigma_{\mathrm{PLL,VCO,inj}}^2\approx\frac{N\sigma_T^2}{a_{\mathrm{inj}}(2-a_{\mathrm{inj}})},\quad
+   f_L\approx\frac{a_{\mathrm{inj}}}{2\pi}f_{\mathrm{ref}}. $$
+
+<h3>B.5 Injection locking — Adler &amp; lock range (Page 8)</h3>
+$$ \frac{d\theta}{dt}=\Delta\omega-\omega_L\sin\theta+n_\phi(t),\qquad |\Delta\omega|&lt;\omega_L\ (\text{lock}),$$
+$$ \omega_L=\frac{\omega_0}{2Q}\frac{I_{\mathrm{inj}}/(N I_{\mathrm{osc}})}{\sqrt{1-(I_{\mathrm{inj}}/(N I_{\mathrm{osc}}))^2}}\ \text{(Eq.7)},\qquad
+   H_{\mathrm{VCO,inj}}(s)\approx\frac{s}{s+\omega_{\mathrm{inj}}},\ \omega_{\mathrm{inj}}=\omega_L\cos\theta_0. $$
+$$ x_{k+1}=x_k+\eta_k-\alpha_{\mathrm{inj}}\sin(2\pi x_k/T_{\mathrm{vco}}),\quad \eta_k\sim\mathcal N(0,N\sigma_T^2)\ \text{(Eq.A4)}. $$
+
+<h3>B.6 Combined residual &amp; pseudo-locking</h3>
+$$ H_{\mathrm{res,injPLL}}(s)\approx\frac{1}{1+L(s)}\cdot\frac{s}{s+\omega_{\mathrm{inj}}},\qquad
+   T_{\mathrm{cyc}}\approx\frac{2C_p\,\Delta V_{\mathrm{ctrl}}}{I_{\mathrm{eff}}},\ \Delta V_{\mathrm{ctrl}}=\frac{2f_L}{K_{\mathrm{VCO}}}\ \text{(Eq.9)}. $$
+
+<h3>B.7 Optimum bandwidth (Page 11)</h3>
+$$ \sigma_{\mathrm{total}}^2=\frac{A}{f_{\mathrm{BW}}}+Bf_{\mathrm{BW}}+\sigma_{\mathrm{floor}}^2,\quad
+   f_{\mathrm{BW,opt}}=\sqrt{A/B},\quad \sigma_{\mathrm{total,min}}=\sqrt2\,(AB)^{1/4},$$
+$$ \sigma_{\mathrm{total,min,injPLL}}=F_{\mathrm{injPLL}}(\sigma_{\mathrm{c2c}},\sigma_{\mathrm{in}},\sigma_{\mathrm{inj}},f_{\mathrm{out}},f_{\mathrm{ref}},N,\omega_{\mathrm{inj}},\Delta\omega). $$
+
+<h2>C. The seven final-answer cards</h2>
+<div id="cards"></div>
+
+<h2>D. Live simulation engine (<code>js/pll-core.js</code>)</h2>
+<p>Rendered from the running functions. Full source files: <code>js/pll-core.js</code> (engine),
+<code>js/charts.js</code> (Plotly theme), <code>js/nav.js</code>, <code>js/katex-setup.js</code>.</p>
+<div id="code"></div>
+
+<h2>E. Reproduce the headline numbers</h2>
+<pre><code>// node — paste with js/pll-core.js in the same folder
+const PLL = require('./js/pll-core.js');
+PLL.jitterRatioTable({}).forEach(r =&gt;
+  console.log(r.arch, 'K=' + r.K.toFixed(2), 'rel=' + r.rel.toFixed(3)));
+// conv 14.10 · sspll 14.10 · afpll 7.05 · fpec 6.31 · mdll 2.24 · injpll 3.99
+PLL.ARCHS.forEach(a =&gt; { const o = PLL.optimumBW(a, {});
+  console.log(a, (o.sigmaTotalMin*1e15).toFixed(0) + ' fs @ ' + (o.fBWopt/1e6).toFixed(1) + ' MHz'); });
+</code></pre>
+
+<div class="paper" style="margin-top:1.6em">
+  <span class="callout-t">Source</span>
+  Jri Lee and Huaide Wang, “Study of Subharmonically Injection-Locked PLLs,” <em>IEEE J. Solid-State
+  Circuits</em>, 44(5):1539–1553, May 2009.
+  <a href="https://cc.ee.ntu.edu.tw/~jrilee/publications/Subharmonic_PLL_J.pdf" target="_blank" rel="noopener">PDF</a>.
+  Engine calibrated to the paper's measured lock range (≈25 MHz) and pseudo-lock tone spacing (≈1.8 MHz).
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  // C — final-answer cards
+  var CARDS = [
+    ['conv', 'Conventional PLL', 'K = 0.141·√(f0/f_BW) = 14.1',
+      'F = √2·(AB)^¼ ~ (σ_VCO·σ_in)^½', 'neither (baseline)',
+      'VCO noise dominates at high f0; BW capped by stability & input noise',
+      'low f0 / moderate N, no single noise source dominant'],
+    ['sspll', 'SSPLL', 'K = 0.141·√(f0/f_BW) = 14.1 (same as conv at fixed BW)',
+      'F = √2·(AB/G_ss)^¼', 'input-side only — lets the optimum BW rise',
+      'sampling/aliasing & reference spur; needs pulser/SSPD',
+      'PD/CP-noise-dominant, ring-VCO PLL, moderate N'],
+    ['afpll', 'AFPLL / Feedforward', 'K = 0.141·√(f0/((1+A_ff)f_BW)) = 7.1',
+      'F = √2·(AB/(1+A_ff))^¼', 'partial direct + input',
+      'feedforward gain/delay matching; analog complexity',
+      'reference/PD-noise-dominant; push BW without instability'],
+    ['fpec', 'Fast Phase-Error Correction', 'K = 0.141·√(f0/((1+β)f_BW)) = 6.3',
+      'F = √2·(AB/(1+β))^¼', 'partial direct',
+      'correction transient; switched-loop-filter artifact',
+      'fast settling + low jitter; fractional-spur cleanup'],
+    ['mdll', 'MDLL', 'K = ½·√(N·r_mux) = 2.24',
+      'F = √((√N/2·σ_c2c)² + σ_ref² + σ_mux²)', 'direct (reset), √N floor + DJ',
+      'mux mismatch, edge-replacement spur, reset-timing DJ',
+      'ring-VCO clock multiplication, low–moderate N, clean periodic edge'],
+    ['injpll', 'Injection-Locked PLL', 'K_inj = 0.141·√(f0/f_L) = 4.0,  f_L = (a_inj/2π)·f_ref',
+      'F_injPLL(σ_c2c, σ_in, σ_inj, f_out, f_ref, N, ω_inj, Δω) — not reducible to K·σ_c2c',
+      'direct (injection pulling), up to f_L',
+      'lock range, PVT, pseudo-locking, injection spur, injection-source noise',
+      'VCO-noise-dominant high-frequency LC clock + clean subrate reference, small Δω, CDR'],
+    ['firfn', 'FIR Fractional-N PLL', 'K = 0.141·√(f0/(f_ref/4)) = 1.26  (lowest of the seven)',
+      'F = √(A/f_BW + (B/G_FIR)·f_BW + (σ_ΔΣ·10^(−Rej/20))²), min near f_BW ≈ f_ref/7',
+      'direct — enables the widest BW via FIR ΔΣ-noise filtering',
+      'FIR delay-line power, XOR nonmonotonicity/folding, fractional spurs, resistor spread',
+      'fractional-N RF synthesis with a ring VCO, ΔΣ-noise (not reference) limited; clean all-digital fix']
+  ];
+  var html = '';
+  CARDS.forEach(function (c) {
+    html += '<div class="key" style="margin:1em 0"><span class="callout-t">' +
+      '<span class="chip c-' + c[0] + '"></span>' + c[1] + '</span>' +
+      '<table style="font-size:13.5px;margin-top:.3em"><tbody>' +
+      '<tr><td style="width:170px;color:var(--ink-dim)">Fixed-BW K</td><td><code>' + c[2] + '</code></td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">Optimum-BW F</td><td><code>' + c[3] + '</code></td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">VCO reduction type</td><td>' + c[4] + '</td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">Main penalty</td><td>' + c[5] + '</td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">Best for</td><td>' + c[6] + '</td></tr>' +
+      '</tbody></table></div>';
+  });
+  document.getElementById('cards').innerHTML = html;
+
+  // D — render live engine source via toString()
+  var FNS = ['defaults', 'D_vco', 'fcArch', 'kArch', 'lockRange', 'fL', 'aInj',
+    'phaseNoise', 'adlerSim', 'rwInjectionSim', 'jitterVsStrength',
+    'totalJitterCurve', 'optimumBW', 'spurModel'];
+  var out = '';
+  FNS.forEach(function (name) {
+    var v = PLL[name];
+    var src = (name === 'defaults') ? ('var defaults = ' + JSON.stringify(v, null, 2) + ';')
+      : (typeof v === 'function') ? v.toString() : String(v);
+    out += '<h3 style="margin-top:1.4em">PLL.' + name + '</h3><pre><code></code></pre>';
+    // fill after insertion to keep auto-escaping
+    setTimeout(function () {}, 0);
+  });
+  document.getElementById('code').innerHTML = out;
+  var pres = document.querySelectorAll('#code pre code');
+  FNS.forEach(function (name, i) {
+    var v = PLL[name];
+    var src = (name === 'defaults') ? ('var defaults = ' + JSON.stringify(v, null, 2) + ';')
+      : (typeof v === 'function') ? v.toString() : String(v);
+    pres[i].textContent = src;     // textContent auto-escapes < > &
+  });
+})();
+</script>
+</body>
+</html>

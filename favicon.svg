@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="13" fill="#0f1419"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="11" fill="none" stroke="#2a3744" stroke-width="1.5"/>
+  <!-- noisy free-running wave (grey) -->
+  <path d="M8 40 L13 30 L17 44 L22 26 L26 46 L31 31 L35 45 L40 28 L44 42 L49 33 L56 38"
+        fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.7"/>
+  <!-- clean injection-locked wave (pink) -->
+  <path d="M8 24 Q16 12 24 24 T40 24 T56 24" fill="none" stroke="#ff7eb6" stroke-width="3"
+        stroke-linecap="round"/>
+  <!-- injection pulse (teal) -->
+  <line x1="24" y1="52" x2="24" y2="20" stroke="#7ee0c0" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="24" cy="24" r="3" fill="#7ee0c0"/>
+</svg>

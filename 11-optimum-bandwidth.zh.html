@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="含輸入雜訊的最佳頻寬比較：每種架構選出自己最佳的迴路頻寬，並包含注入鎖定 PLL 的雙旋鈕最佳化。">
+<link rel="icon" href="favicon.svg">
+<title>含輸入雜訊的最佳頻寬 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="11" data-lang="zh">
+
+<div class="crumb">第 11 頁 · 輸入雜訊重新加入 · 每個迴路選出自己最佳的頻寬</div>
+<h1>含輸入雜訊的最佳頻寬</h1>
+<p class="subtitle">固定頻寬（第 10 頁）將 VCO 項隔離出來。真實的迴路也帶有輸入端的
+雜訊——參考、PFD、電荷泵、除頻器——而這個項會隨頻寬增大。VCO 項隨頻寬下降，
+輸入項上升，在兩者之間的某處，每種架構都有一個最佳頻寬與一個可達到的最佳 jitter。
+這個取捨正是 SSPLL、AFPLL 與 FPEC 終於展現價值之處。</p>
+
+<h2>取捨</h2>
+<p>將輸出總 jitter 寫成兩項不相關的和：一個隨頻寬下降的 VCO 項，與一個隨頻寬上升的
+輸入項：</p>
+$$ \sigma_{\mathrm{total}}^2(f_{\mathrm{BW}}) = \underbrace{\frac{A}{f_{\mathrm{BW}}}}_{\text{VCO}}
+   + \underbrace{B\,f_{\mathrm{BW}}}_{\text{input}} + \sigma_{\mathrm{floor}}^2,\qquad
+   A=\tfrac{1}{16\pi}f_0\sigma_{\mathrm{VCO,c2c}}^2. $$
+<p>令 $d\sigma_{\mathrm{total}}^2/df_{\mathrm{BW}}=0$ 可得到經典的幾何平均最佳值：</p>
+$$ f_{\mathrm{BW,opt}}=\sqrt{A/B},\qquad
+   \sigma_{\mathrm{total,min}}=\sqrt{2}\,(AB)^{1/4}\propto(\sigma_{\mathrm{VCO,c2c}}\,\sigma_{\mathrm{in}})^{1/2}
+   = F_{\mathrm{arch}}(\sigma_{\mathrm{VCO,c2c}},\sigma_{\mathrm{in}},f_{\mathrm{out}},f_{\mathrm{ref}},N). $$
+
+<div class="note">
+  <span class="callout-t">每種架構如何移動 $A$、$B$ 或底線</span>
+  <ul style="margin:.3em 0 0">
+    <li><b>SSPLL</b> 縮小 $B$（輸入雜訊）→ $f_{\mathrm{BW,opt}}$ 上升，$\sigma_{\mathrm{total,min}}$ 下降。純粹是輸入端的勝利。</li>
+    <li><b>AFPLL / FPEC</b> 透過 $1{+}A_{\mathrm{ff}}$ / $1{+}\beta$ 縮小 $A$（有效 VCO 項）→ 在任何 BW 下都有更低的 VCO 底線。</li>
+    <li><b>MDLL</b> 將 VCO 項固定在 $\tfrac{\sqrt N}{2}\sigma_{\mathrm{c2c}}$（重置、與 BW 無關）；BW 只負責追蹤頻率。底線 = 重置/mux DJ。</li>
+    <li><b>注入鎖定 PLL（Injection-Locked PLL）</b> 將 VCO 項固定在 $K_{\mathrm{inj}}\sigma_{\mathrm{c2c}}$（由 $f_L$ 決定、與 BW 無關），<em>並且</em>在 $f_L$ 內壓制輸入雜訊。底線 = 注入源雜訊 + 突波（spur），僅在 $|\Delta\omega|&lt;\omega_L$ 時有效。</li>
+  </ul>
+</div>
+
+<h2>每種架構的 $\sigma_{\mathrm{total}}(f_{\mathrm{BW}})$ 及其最小值</h2>
+<div id="optCurves" class="chart tall"></div>
+<p class="figcap"><b>圖 10.1</b> — 七種架構的輸出總 jitter 對迴路頻寬
+（圓點標示各自的 $f_{\mathrm{BW,opt}}$）。V 形曲線（conv、SSPLL、AFPLL、FPEC）以 VCO 換取
+輸入雜訊；MDLL 與注入鎖定 PLL 幾乎是先平坦後觸底，因為它們的 VCO 項與
+$f_{\mathrm{BW}}$ 解耦。<code>PLL.totalJitterCurve / PLL.optimumBW</code>。</p>
+
+<div id="optTable"></div>
+
+<h2>注入鎖定 PLL 是一種雙旋鈕最佳化</h2>
+<p>其他每種架構都只有單一個最佳化參數：迴路頻寬。注入鎖定 PLL 有
+<b>兩個</b>，而它們最佳化的是不同的東西：</p>
+<div class="tablewrap"><table>
+<thead><tr><th>旋鈕</th><th>符號</th><th>它所設定的</th></tr></thead>
+<tbody>
+<tr><td>迴路頻寬</td><td>$f_{\mathrm{BW,opt}}$</td><td>頻率追蹤與低頻相位校正（在 PVT 變化下讓 VCO 維持在 $Nf_{\mathrm{inj}}$）</td></tr>
+<tr><td>注入強度 / 鎖定範圍</td><td>$\omega_{\mathrm{inj,opt}}$ or $\alpha_{\mathrm{inj,opt}}$</td><td>VCO 相位雜訊壓制頻帶 $f_L$</td></tr>
+</tbody></table></div>
+<p>它們並非同一個最佳值：你希望 $f_{\mathrm{BW}}$ <em>小</em>（剛好足以追蹤），
+以把 PFD/CP 雜訊擋在外面；而希望 $f_L$ <em>大</em>（強注入），以壓制 VCO 雜訊。因此最小值
+無法塌縮成單一個 $K\sigma_{\mathrm{c2c}}$。它是一個真正的多變數函數：</p>
+$$ \boxed{\;\sigma_{\mathrm{total,min,injPLL}} = F_{\mathrm{injPLL}}
+   (\sigma_{\mathrm{VCO,c2c}},\sigma_{\mathrm{in}},\sigma_{\mathrm{inj}},
+    f_{\mathrm{out}},f_{\mathrm{ref}},N,\omega_{\mathrm{inj}},\Delta\omega)\;}$$
+$$ \approx \sqrt{\;\underbrace{K_{\mathrm{inj}}^2\sigma_{\mathrm{VCO,c2c}}^2}_{\text{residual VCO}}
+   +\underbrace{N^2\sigma_{\mathrm{inj}}^2}_{\text{injection-source floor}}
+   +\underbrace{\sigma_{\mathrm{in}}^2\big|_{f_L\text{-suppressed}}}_{\text{input residual}}
+   +\underbrace{\sigma_{\mathrm{spur}}^2}_{\text{inj / pseudo-lock spur}}\;},\qquad
+   \text{valid only if } |\Delta\omega|&lt;\omega_L. $$
+<p>它明確地取決於注入源 jitter $\sigma_{\mathrm{inj}}$、透過 $\omega_{\mathrm{inj}}$ 表現的鎖定範圍、
+頻率偏移 $\Delta\omega$，以及注入突波——這些都沒有出現在傳統的
+$K\sigma_{\mathrm{c2c}}$ 之中。</p>
+
+<h2>PVT 把注入鎖定 PLL 推下懸崖</h2>
+<div id="pvtCurve" class="chart"></div>
+<p class="figcap"><b>圖 10.2</b> — 注入鎖定 PLL 的最小 jitter 對 PVT 頻率偏移
+$\Delta f$。當 $|\Delta f|&lt;f_L$ 時注入維持鎖定，jitter 保持平坦；一旦 $\Delta f$ 超過
+鎖定範圍，迴路便落入偽鎖定（pseudo-locking），jitter 隨之爆炸。這道懸崖——其他
+六種架構都沒有——正是底下那個 PLL（用來把 $\Delta f$ 維持得很小）不可或缺的原因。
+<code>PLL.optimumBW('injpll',{dFreq})</code>。</p>
+
+<h2>$F_{\mathrm{arch}}$ 一覽</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>架構</th><th>$F_{\mathrm{arch}}$ 形式</th><th>$f_{\mathrm{BW,opt}}$ 行為</th><th>直接降低 VCO？</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>傳統型</td><td>$\sqrt2(AB)^{1/4}$</td><td>VCO/輸入交越</td><td>否（基準）</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>$\sqrt2(AB/G_{ss})^{1/4}$</td><td>上升（更低的輸入雜訊）</td><td><b>否</b>——輸入端，讓 BW 上升</td></tr>
+<tr><td><span class="chip c-afpll"></span>AFPLL</td><td>$\sqrt2(AB/(1{+}A_{\mathrm{ff}}))^{1/4}$</td><td>更低（更小的 $A$）</td><td>部分</td></tr>
+<tr><td><span class="chip c-fpec"></span>FPEC</td><td>$\sqrt2(AB/(1{+}\beta))^{1/4}$</td><td>更低</td><td>部分</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>$\sqrt{(\tfrac{\sqrt N}{2}\sigma_{\mathrm{c2c}})^2+\sigma_{\mathrm{ref}}^2+\sigma_{\mathrm{mux}}^2}$</td><td>小（僅追蹤）</td><td><b>是</b>（重置），$\sqrt N$ 底線 + DJ</td></tr>
+<tr><td><span class="chip c-injpll"></span>注入鎖定 PLL</td><td>$F_{\mathrm{injPLL}}(\dots,\sigma_{\mathrm{inj}},\omega_{\mathrm{inj}},\Delta\omega)$</td><td>小（追蹤）+ 獨立的 $\omega_{\mathrm{inj,opt}}$</td><td><b>是</b>——直接降低，最多到 $f_L$</td></tr>
+<tr><td><span class="chip c-firfn"></span>FIR 分數-N PLL</td><td>$\sqrt{A/f_{\mathrm{BW}}+(B/G_{\mathrm{FIR}})f_{\mathrm{BW}}+\sigma_{\Delta\Sigma}^2}$</td><td>大——最寬到 $f_{\mathrm{REF}}/4$</td><td><b>是</b>——啟用最寬的 BW</td></tr>
+</tbody></table></div>
+
+<div class="key">
+  <span class="callout-t">重點結論</span>
+  在各自的最佳值下，每個迴路落在 <span id="optSummary">…</span> 有三種架構將 VCO
+  項與迴路頻寬解耦——MDLL 靠硬重置，注入鎖定 PLL 靠注入拉引，FIR 分數-N PLL 靠移除 ΔΣ 頻寬上限——
+  因而勝出。其餘的一切都只是在以一種受頻寬限制的雜訊去換另一種。</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  var C = PLL.COLORS, L = PLL.LABELS, LZ = PLL.LABELS_ZH;
+
+  // Fig 10.1 — total jitter curves + optimum dots
+  (function () {
+    var traces = [];
+    PLL.ARCHS.forEach(function (a) {
+      var o = PLL.optimumBW(a, {}), c = o.curve;
+      traces.push({ x: c.fBW.map(function (v) { return v / 1e6; }),
+        y: c.total.map(function (v) { return v * 1e15; }), name: L[a], mode: 'lines',
+        line: { color: C[a], width: a === 'injpll' || a === 'mdll' ? 2.6 : 1.8 } });
+      traces.push({ x: [o.fBWopt / 1e6], y: [o.sigmaTotalMin * 1e15], mode: 'markers',
+        marker: { color: C[a], size: 9, line: { color: '#0f1419', width: 1.5 } },
+        showlegend: false, hovertemplate: L[a] + ': %{y:.0f} fs @ %{x:.1f} MHz<extra></extra>' });
+    });
+    PLLCharts.plot('optCurves', traces, {
+      x: { type: 'log', title: 'Loop bandwidth f_BW (MHz)' },
+      y: { title: 'σ_total (fs)', range: [0, 400] }, legendH: true });
+  })();
+
+  // optimum table + summary sentence
+  (function () {
+    var html = '<div class="tablewrap"><table><thead><tr><th>架構</th><th>f_BW,opt</th>' +
+      '<th>σ_total,min</th><th>σ_VCO @opt</th><th>σ_in @opt</th></tr></thead><tbody>';
+    var parts = [];
+    PLL.ARCHS.forEach(function (a) {
+      var o = PLL.optimumBW(a, {});
+      var tag = o.sigmaTotalMin < 100e-15 ? 'good' : o.sigmaTotalMin < 175e-15 ? 'mid' : 'bad';
+      html += '<tr><td><span class="chip c-' + a + '"></span>' + LZ[a] + '</td>' +
+        '<td>' + (o.fBWopt / 1e6).toFixed(1) + ' MHz</td>' +
+        '<td><span class="tag ' + tag + '">' + (o.sigmaTotalMin * 1e15).toFixed(0) + ' fs</span></td>' +
+        '<td>' + (o.sigmaVco * 1e15).toFixed(0) + ' fs</td>' +
+        '<td>' + (o.sigmaIn * 1e15).toFixed(0) + ' fs</td></tr>';
+      parts.push(LZ[a] + ' ' + (o.sigmaTotalMin * 1e15).toFixed(0) + ' fs');
+    });
+    html += '</tbody></table></div>';
+    document.getElementById('optTable').innerHTML = html;
+    document.getElementById('optSummary').textContent = parts.join(', ') + '.';
+  })();
+
+  // Fig 10.2 — PVT cliff
+  (function () {
+    var df = [], sig = [];
+    for (var i = 0; i <= 60; i++) { var d = i / 60 * 50e6; df.push(d / 1e6);
+      sig.push(PLL.optimumBW('injpll', { dFreq: d }).sigmaTotalMin * 1e15); }
+    var fLmhz = PLL.fL({}) / 1e6;
+    PLLCharts.plot('pvtCurve', [
+      { x: df, y: sig, mode: 'lines', line: { color: C.injpll, width: 2.6 }, name: 'σ_total,min' }
+    ], { x: { title: 'PVT frequency offset Δf (MHz)' }, y: { title: 'σ_total,min (fs)' },
+         showlegend: false, shapes: [PLLCharts.vline(fLmhz, C.injpll, 'dash')],
+         annotations: [PLLCharts.ann(fLmhz, 0.5, ' lock range f_L', C.injpll),
+                       PLLCharts.ann(38, 0.85, 'pseudo-locking →', '#ff6b6b')] });
+  })();
+})();
+</script>
+</body>
+</html>

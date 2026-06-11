@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="在固定頻寬下比較全部七種 PLL 架構：逐一並列呈現各架構的 VCO 抖動比值 K。">
+<link rel="icon" href="favicon.svg">
+<title>固定頻寬架構比較 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="10" data-lang="zh">
+
+<div class="crumb">第 10 頁 · 僅 VCO 雜訊 · 七種架構皆使用相同迴路頻寬</div>
+<h1>固定頻寬比較</h1>
+<p class="subtitle">固定其中一個旋鈕 —— 迴路頻寬 $f_{\mathrm{BW}}=2$ MHz —— 對每一種
+架構餵入<em>相同</em>的自由運行 VCO，並提出一個問題：這個 VCO 的
+週期到週期抖動有多少會殘留到輸出端？答案是每種架構各一個數字，</p>
+$$ \frac{\sigma_{\mathrm{PLL,VCO,arch}}}{\sigma_{\mathrm{VCO,c2c}}} = K_{\mathrm{arch}}
+   = c_{\mathrm{arch}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+
+<div class="note">
+  <span class="callout-t">為何固定頻寬是最公平的第一刀</span>
+  每一種架構都對 VCO 相位施加一個高通；唯一不同的是<em>轉角
+  $f_{c,\mathrm{arch}}$ 落在哪裡</em>。在共同的 $f_{\mathrm{BW}}$ 下，傳統迴路與
+  SSPLL 共用相同的轉角 —— 因此這裡的任何差異都是<b>直接</b>的 VCO 雜訊效應，而非
+  輸入雜訊的把戲。（輸入雜訊與最佳頻寬選擇會在<a href="11-optimum-bandwidth.zh.html">第 11 頁</a>登場。）
+  操作點：$f_0=20$ GHz、$f_{\mathrm{ref}}=1$ GHz、$N=20$、$f_{\mathrm{BW}}=2$ MHz。</p>
+</div>
+
+<h2>七個轉角</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>架構</th><th>VCO 雜訊轉角 $f_{c,\mathrm{arch}}$</th><th>$K_{\mathrm{arch}}$ 形式</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>傳統型</td><td>$f_{\mathrm{BW}}$</td><td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}$</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>$f_{\mathrm{BW}}$（不變）</td><td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}$</td></tr>
+<tr><td><span class="chip c-afpll"></span>AFPLL</td><td>$(1+A_{\mathrm{ff}})f_{\mathrm{BW}}$</td><td>$0.141\sqrt{f_0/((1{+}A_{\mathrm{ff}})f_{\mathrm{BW}})}$</td></tr>
+<tr><td><span class="chip c-fpec"></span>快速相位誤差校正</td><td>$(1+\beta)f_{\mathrm{BW}}$</td><td>$0.141\sqrt{f_0/((1{+}\beta)f_{\mathrm{BW}})}$</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>$\approx f_{\mathrm{ref}}$（重置）</td><td>$\tfrac12\sqrt{N\,r_{\mathrm{mux}}}$</td></tr>
+<tr><td><span class="chip c-injpll"></span>注入鎖定 PLL</td><td>$\approx f_L$（鎖定範圍 $\gg f_{\mathrm{BW}}$）</td><td>$0.141\sqrt{f_0/f_L}$</td></tr>
+<tr><td><span class="chip c-firfn"></span>FIR 分數-N PLL</td><td>$\approx f_{\mathrm{REF}}/4$（FIR 啟用最寬）</td><td>$0.141\sqrt{f_0/(f_{\mathrm{REF}}/4)}$</td></tr>
+</tbody></table></div>
+
+<h2>數字（由引擎即時計算）</h2>
+<div id="kTable"></div>
+<div id="kBar" class="chart"></div>
+<p class="figcap"><b>圖 9.1</b> — 在固定 $f_{\mathrm{BW}}=2$ MHz 下的 VCO 抖動比值 $K_{\mathrm{arch}}=\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$
+（越低越好）。MDLL、注入鎖定 PLL 與 FIR 分數-N PLL 之所以脫穎而出，是因為它們的轉角是
+重置速率／鎖定範圍／$f_{\mathrm{REF}}/4$，而非迴路頻寬。
+<code>PLL.jitterRatioTable</code>。</p>
+
+<h2>七種架構在相同頻寬下的輸出相位雜訊</h2>
+<div id="allPN" class="chart tall"></div>
+<p class="figcap"><b>圖 9.2</b> — 七種架構在完全相同的
+自由運行 VCO 之上的輸出相位雜訊。傳統型與 SSPLL 在 VCO 尾段重疊（轉角相同）；AFPLL／FPEC 適度把
+轉角往外推；MDLL 與注入鎖定 PLL 則在遠寬得多的頻帶內抑制 VCO 雜訊。
+<code>PLL.phaseNoise</code>。</p>
+
+<h2>總結表</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>架構</th><th>VCO 雜訊傳遞</th><th>$\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$</th><th>主要 VCO 雜訊抑制機制</th><th>主要代價</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span><b>傳統型</b></td><td>高通，轉角 $f_{\mathrm{BW}}$</td><td><span class="tag bad">14.1</span></td><td>迴路回授直到 $f_{\mathrm{BW}}$</td><td>在高 $f_0$ 下 VCO 主導；頻寬受穩定度與輸入雜訊上限所限</td></tr>
+<tr><td><span class="chip c-sspll"></span><b>SSPLL</b></td><td>高通，轉角 $f_{\mathrm{BW}}$（相同）</td><td><span class="tag bad">14.1</span></td><td>在固定頻寬下對 VCO 沒有作用 —— 只降低輸入端參考的 PD/CP 雜訊</td><td>取樣／混疊與參考突波；需要脈波產生器；在固定頻寬下不改變 VCO 傳遞</td></tr>
+<tr><td><span class="chip c-afpll"></span><b>AFPLL</b></td><td>高通，轉角 $(1{+}A_{\mathrm{ff}})f_{\mathrm{BW}}$</td><td><span class="tag mid">7.1</span></td><td>前饋延伸了有效的抑制轉角</td><td>前饋路徑增益／延遲匹配；類比複雜度</td></tr>
+<tr><td><span class="chip c-fpec"></span><b>快速相位誤差校正</b></td><td>高通，轉角 $(1{+}\beta)f_{\mathrm{BW}}$</td><td><span class="tag mid">6.3</span></td><td>快速／切換式校正暫態性地拓寬頻寬</td><td>校正暫態；切換式迴路濾波器的瑕疵／毛刺</td></tr>
+<tr><td><span class="chip c-mdll"></span><b>MDLL</b></td><td>每 $N$ 個週期重置一次，轉角 $\approx f_{\mathrm{ref}}$</td><td><span class="tag good">2.24</span></td><td>每次重置都截斷已累積的隨機漫步 random walk</td><td>多工器失配、邊緣替換突波、重置時序確定性抖動（DJ）</td></tr>
+<tr><td><span class="chip c-injpll"></span><b>注入鎖定 PLL</b></td><td>高通，轉角 $\approx f_L$ —— 由 PLL 迴路<b>與</b>注入鎖定範圍<b>共同</b>決定</td><td><span class="tag good">4.0</span></td><td><b>注入牽引／次諧波鎖定直接抑制 VCO 的相位軌跡，直到 $f_L$</b></td><td><b>鎖定範圍、PVT 敏感度、偽鎖定 pseudo-locking、注入突波、注入源雜訊</b></td></tr>
+<tr><td><span class="chip c-firfn"></span><b>FIR 分數-N PLL</b></td><td>高通，轉角 $\approx f_{\mathrm{REF}}/4$ —— FIR 移除分數-N ΔΣ 的頻寬上限</td><td><span class="tag good">1.26</span></td><td><b>用 FIR 濾掉分數-N ΔΣ 量化雜訊，啟用最寬的頻寬</b></td><td>FIR 延遲線功耗、XOR 非單調性、分數突波、電阻散佈</td></tr>
+</tbody></table></div>
+
+<div class="key">
+  <span class="callout-t">固定頻寬下的排名（VCO 抑制由最佳 → 最差）</span>
+  $$ \text{FIR-FracN} \lesssim \text{MDLL} \lesssim \text{InjPLL} \ll \text{FPEC} \lesssim \text{AFPLL} \ll \text{SSPLL} \approx \text{Conventional}. $$
+  <p style="margin:.4em 0 0">在 $N=20$ 時，MDLL 的硬重置略勝單步注入一籌 —— 但注入
+  避開了多工器失配造成的確定性抖動，並透過串接（每級採用較小的 $N$）縮小差距，
+  同時保持純粹由 VCO 驅動。SSPLL 在此與傳統迴路打平，正是因為它的好處
+  來自輸入端，在固定頻寬下看不出來 —— 而這正是第 11 頁所要解鎖的。</p>
+  <p style="margin:.4em 0 0"><b>FIR 注意：</b>它的 $K\!=\!1.26$ 是建立在標準的 $f_{\mathrm{REF}}=1$ GHz
+  上（⇒ $f_{\mathrm{REF}}/4=250$ MHz，非常寬）。在論文原生的 2.4-GHz / 22.6-MHz 工作點下 $K\approx2.9$——
+  它<em>解鎖</em>的是一個 $\propto f_{\mathrm{REF}}$ 的頻寬，並非無條件快 11 倍。</p>
+</div>
+
+<h2>每種架構的三個結構性答案</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>架構</th><th>$K_{\mathrm{arch}}$（固定 BW）</th><th>直接降低 VCO 敏感度，還是僅作用於輸入端？</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>傳統型</td><td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}$</td><td>基準（兩者皆非）</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}$</td><td><b>僅輸入端</b> —— 讓最佳頻寬得以提高</td></tr>
+<tr><td><span class="chip c-afpll"></span>AFPLL</td><td>$0.141\sqrt{f_0/((1{+}A_{\mathrm{ff}})f_{\mathrm{BW}})}$</td><td>部分直接（延伸 VCO 轉角）＋ 輸入端</td></tr>
+<tr><td><span class="chip c-fpec"></span>FPEC</td><td>$0.141\sqrt{f_0/((1{+}\beta)f_{\mathrm{BW}})}$</td><td>部分直接</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>$\tfrac12\sqrt{N\,r_{\mathrm{mux}}}$</td><td><b>直接</b>（重置），但有 $\sqrt N$ 底限 ＋ DJ</td></tr>
+<tr><td><span class="chip c-injpll"></span>注入鎖定 PLL</td><td>$0.141\sqrt{f_0/f_L}$</td><td><b>直接</b>（注入牽引），直到 $f_L$</td></tr>
+<tr><td><span class="chip c-firfn"></span>FIR 分數-N PLL</td><td>$0.141\sqrt{f_0/(f_{\mathrm{REF}}/4)}$</td><td><b>直接</b>（啟用最寬 BW）；受 ΔΣ 底線限制</td></tr>
+</tbody></table></div>
+
+<h2>七種一覽——何時用哪一種</h2>
+<p>總結矩陣：每種架構<em>針對</em>什麼、如何抑制 VCO 雜訊、固定 BW 的 $K$、勝利是直接還是輸入端,
+以及最適合的情境。</p>
+<div class="tablewrap"><table>
+<thead><tr><th>架構</th><th>針對對象</th><th>機制</th><th>$K$（固定 BW）</th><th>直接 / 輸入端</th><th>最適合</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>傳統型</td><td>—（基準）</td><td>迴路回授直到 $f_{\mathrm{BW}}$</td><td><span class="tag bad">14.1</span></td><td>兩者皆非</td><td>低 $f_0$ / 中等 $N$,無單一雜訊源主導</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>PD/CP 與除頻器雜訊</td><td>次取樣 PD（不乘 ÷$N$ 雜訊）</td><td><span class="tag bad">14.1</span></td><td>輸入端</td><td>PD/CP 雜訊主導、環形 VCO、中等 $N$</td></tr>
+<tr><td><span class="chip c-afpll"></span>AFPLL</td><td>VCO + 參考/PD 雜訊</td><td>類比前饋延伸抑制轉角</td><td><span class="tag mid">7.1</span></td><td>部分直接 + 輸入</td><td>參考/PD 雜訊主導；不犧牲穩定度地拉高 BW</td></tr>
+<tr><td><span class="chip c-fpec"></span>快速相位誤差校正</td><td>鎖定速度 + 分數突波</td><td>切換式/快速校正暫態拓寬 BW</td><td><span class="tag mid">6.3</span></td><td>部分直接</td><td>快速鎖定且穩態 jitter 低</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>累積的 VCO 隨機漫步</td><td>每 $N$ 週期硬性替換邊緣（重置）</td><td><span class="tag good">2.24</span></td><td>直接</td><td>環形 VCO 倍頻、低–中 $N$、有乾淨邊緣</td></tr>
+<tr><td><span class="chip c-injpll"></span>注入鎖定 PLL</td><td>VCO 相位軌跡</td><td>鎖定範圍內的次諧波注入牽引</td><td><span class="tag good">4.0</span></td><td>直接</td><td>VCO 雜訊主導的高頻 LC 時脈 + 乾淨次速率參考；CDR</td></tr>
+<tr><td><span class="chip c-firfn"></span>FIR 分數-N PLL</td><td>分數-N ΔΣ 量化雜訊</td><td>數位 FIR 移除 ΔΣ BW 上限 → 最寬 BW</td><td><span class="tag good">1.26*</span></td><td>直接</td><td>分數-N RF 合成、環形 VCO,受 ΔΣ 雜訊（非參考）限制</td></tr>
+</tbody></table></div>
+<p class="figcap" style="text-align:left">*FIR 的 $K$ 隨 $f_{\mathrm{REF}}$ 而變（$f_{\mathrm{REF}}/4$ 轉角）：
+在標準 1-GHz 參考下為 1.26,在論文原生 2.4-GHz / 22.6-MHz 工作點下約 2.9。</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  var C = PLL.COLORS, L = PLL.LABELS, LZ = PLL.LABELS_ZH;
+  var rows = PLL.jitterRatioTable({});
+
+  // live K table
+  (function () {
+    var html = '<div class="tablewrap"><table><thead><tr><th>架構</th>' +
+      '<th>K = σ_PLL,VCO / σ_VCO,c2c</th><th>相對於傳統型</th>' +
+      '<th>σ_PLL,VCO（σ_c2c = 30 fs 時）</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var tag = r.K < 5 ? 'good' : r.K < 10 ? 'mid' : 'bad';
+      html += '<tr><td><span class="chip c-' + r.arch + '"></span>' + LZ[r.arch] + '</td>' +
+        '<td><span class="tag ' + tag + '">' + r.K.toFixed(2) + '</span></td>' +
+        '<td>' + r.rel.toFixed(3) + '×</td>' +
+        '<td>' + (r.sigma * 1e15).toFixed(0) + ' fs</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    document.getElementById('kTable').innerHTML = html;
+  })();
+
+  // K bar chart
+  PLLCharts.plot('kBar', [{
+    type: 'bar', orientation: 'h',
+    x: rows.map(function (r) { return r.K; }).reverse(),
+    y: rows.map(function (r) { return L[r.arch]; }).reverse(),
+    marker: { color: rows.map(function (r) { return C[r.arch]; }).reverse() },
+    text: rows.map(function (r) { return r.K.toFixed(2); }).reverse(),
+    textposition: 'outside', cliponaxis: false
+  }], { x: { title: 'K  = σ_PLL,VCO / σ_VCO,c2c   (lower is better)' },
+        y: {}, showlegend: false, margin: { l: 150, r: 40, t: 20, b: 50 } });
+
+  // all-six phase noise overlay
+  (function () {
+    var traces = [{ x: PLL.phaseNoise('conv', {}).f, y: PLL.phaseNoise('conv', {}).free,
+      name: 'free-running VCO', mode: 'lines', line: { color: '#5c6b7a', width: 1.4, dash: 'dash' } }];
+    PLL.ARCHS.forEach(function (a) {
+      var pn = PLL.phaseNoise(a, {});
+      traces.push({ x: pn.f, y: pn.L, name: L[a], mode: 'lines',
+        line: { color: C[a], width: a === 'injpll' || a === 'mdll' ? 2.6 : 1.8 } });
+    });
+    PLLCharts.plot('allPN', traces, {
+      x: { type: 'log', title: 'Offset frequency (Hz)' },
+      y: { title: 'L(f)  (dBc/Hz)' }, legendH: true });
+  })();
+})();
+</script>
+</body>
+</html>

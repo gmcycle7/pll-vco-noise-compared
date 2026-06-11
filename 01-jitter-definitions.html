@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Period, cycle-to-cycle, and long-term jitter defined, and how timing jitter relates to excess phase.">
+<link rel="icon" href="favicon.svg">
+<title>Jitter Definitions | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="01">
+
+<!-- CONTENT -->
+<div class="crumb">Page 1 · Vocabulary</div>
+<h1>Jitter Definitions</h1>
+<p class="subtitle">Before we compare seven loops, we fix the words. Every later page reduces an
+architecture to how it bounds <em>one</em> quantity — the VCO's accumulating timing jitter. Here we
+define period jitter, cycle-to-cycle jitter, long-term (accumulated) jitter and TIE, and the bridge
+between timing jitter $x$ and excess phase $\phi$. The single free-running number
+$\sigma_{\mathrm{VCO,c2c}}$ is the engine of everything that follows.</p>
+
+<div class="key">
+  <span class="callout-t">The one number to remember</span>
+  <p style="margin:.2em 0 0">A free-running oscillator's per-period timing errors are (to good
+  approximation) independent. The cycle-to-cycle jitter
+  $\sigma_{\mathrm{VCO,c2c}}=\sqrt2\,\sigma_T$ is the per-cycle step of a random walk. Feed it once,
+  and the whole site's phase-noise spectra, $K_{\mathrm{arch}}$ values and optimum bandwidths follow.
+  At the canonical operating point we use $\sigma_{\mathrm{VCO,c2c}}=30~\mathrm{fs}$, i.e.
+  $\sigma_T=\sigma_{\mathrm{VCO,c2c}}/\sqrt2\approx 21.2~\mathrm{fs}$.</p>
+</div>
+
+<h2>Timing jitter and excess phase are the same thing, scaled by $2\pi f_0$</h2>
+<p>An ideal clock fires at $t_n = nT_{\mathrm{vco}}$ with $T_{\mathrm{vco}}=1/f_0$. A real clock fires
+early or late by a small timing error $x(t)$. That timing displacement is identical information to the
+oscillator's <em>excess phase</em> $\phi$ — the deviation of its instantaneous phase from the ideal
+ramp $2\pi f_0 t$. The exact relation is</p>
+$$ \phi = 2\pi f_0\, x \qquad\Longleftrightarrow\qquad x = \frac{\phi}{2\pi f_0}. $$
+<p>So one radian of excess phase at $f_0=20~\mathrm{GHz}$ is $x = 1/(2\pi f_0)\approx 8.0~\mathrm{ps}$
+of timing error. This is why a phase-noise PSD $S_{\phi,\mathrm{VCO}}(f)$ and a timing-jitter PSD
+$S_{x,\mathrm{VCO}}(f)$ carry the same content, related by the constant factor $(2\pi f_0)^2$:</p>
+$$ S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\, S_{x,\mathrm{VCO}}(f). $$
+<p>We will move freely between the two pictures. Period and cycle-to-cycle jitter live most naturally
+in the time domain ($x$, in seconds); phase noise lives in the frequency domain ($\phi$, in dBc/Hz).
+Page 2 builds the explicit bridge.</p>
+
+<h2>The four jitter types</h2>
+
+<h3>Period jitter $\sigma_T$ — the deviation of a single period</h3>
+<p>Measure the length of one cycle, $T_n = t_{n+1}-t_n$. Its RMS deviation from the mean period is the
+<strong>period jitter</strong>:</p>
+$$ \sigma_T = \sqrt{\big\langle (T_n - T_{\mathrm{vco}})^2\big\rangle}. $$
+<p>This is the most local measure: it asks only "how wrong is one period?" It is the elementary noise
+step the oscillator adds each cycle, and in the white-FM model it is exactly the per-cycle random-walk
+increment. By definition on this site $\sigma_T = \sigma_{\mathrm{VCO,c2c}}/\sqrt2$.</p>
+
+<h3>Cycle-to-cycle jitter $\sigma_{\mathrm{c2c}}$ — the central quantity</h3>
+<p>Compare two <em>adjacent</em> periods: $\Delta_n = T_{n+1}-T_n$. Its RMS is the
+<strong>cycle-to-cycle jitter</strong>. If consecutive periods are uncorrelated, the variance of a
+difference of two independent equal-variance quantities is twice the single variance, giving the key
+identity that anchors the whole site:</p>
+$$ \boxed{\;\sigma_{\mathrm{VCO,c2c}} = \sqrt2\,\sigma_T\;} $$
+<p>Why this is <em>the</em> quantity: a free-running oscillator's phase is a Wiener process whose
+per-cycle increment has variance $\sigma_T^2$. Cycle-to-cycle jitter is the directly measurable,
+correlation-immune fingerprint of that per-cycle step — it does not accumulate, so it is a clean
+property of the oscillator itself rather than of how long you watched it. Every architecture in this
+study is ultimately scored by how it converts this per-cycle engine
+$\sigma_{\mathrm{VCO,c2c}}$ into a bounded output jitter
+$\sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$.</p>
+
+<h3>Long-term / accumulated jitter and TIE — a random walk</h3>
+<p>Now stop differencing and instead track the <em>absolute</em> firing-time error against an ideal
+reference clock: the <strong>time-interval error</strong> (TIE), $x_k$, the total timing displacement
+after $k$ cycles. For a free-running oscillator each cycle adds an independent increment of variance
+$\sigma_T^2$, so the variance of accumulated error grows <em>linearly with the number of elapsed
+cycles</em> — the signature of a random walk:</p>
+$$ \mathrm{Var}\,[x_k] = k\,\sigma_T^2 \qquad\Longrightarrow\qquad
+   \sigma_x(k) = \sqrt{k}\,\sigma_T = \sqrt{\tfrac{k}{2}}\;\sigma_{\mathrm{VCO,c2c}}. $$
+<p>Long-term jitter is therefore <em>unbounded</em> for a free-running oscillator: watch it long
+enough and the absolute phase drifts arbitrarily far. This unbounded accumulation is precisely what a
+PLL, an injection lock, or an MDLL reset must arrest. Equivalently, the diffusion rate
+$D=\sigma_T^2 f_0=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ sets the slope of the $1/f^2$ phase noise
+(Page 2). Long-term jitter is what a real link's eye closure cares about — and what every architecture
+here exists to bound.</p>
+
+<h3>RMS vs peak-to-peak</h3>
+<p>Any of the above can be quoted as an <strong>RMS</strong> (the standard deviation $\sigma$, a clean
+statistical quantity) or as a <strong>peak-to-peak</strong> excursion. For Gaussian jitter the
+peak-to-peak value has no hard maximum — it grows slowly with observation length via the tails of the
+distribution. A common engineering convention bounds it at a target bit-error rate; for the
+$\sim 10^{-12}$ BER point this is roughly</p>
+$$ x_{\mathrm{pp}} \approx 14\,\sigma_{\mathrm{rms}}. $$
+<p>Throughout this site, unless stated otherwise, every $\sigma$ is an RMS value and the headline
+numbers (e.g. the paper's 85-fs and 149-fs figures) are RMS jitter.</p>
+
+<div class="tablewrap">
+<table>
+<thead>
+<tr><th>Type</th><th>Symbol</th><th>Definition</th><th>How it scales</th><th>What limits it</th></tr>
+</thead>
+<tbody>
+<tr>
+  <td>Period jitter</td>
+  <td>$\sigma_T$</td>
+  <td>RMS deviation of one period $T_n-T_{\mathrm{vco}}$</td>
+  <td>Constant per cycle; $=\sigma_{\mathrm{VCO,c2c}}/\sqrt2$</td>
+  <td>Device/thermal noise of the oscillator core</td>
+</tr>
+<tr>
+  <td>Cycle-to-cycle jitter</td>
+  <td>$\sigma_{\mathrm{VCO,c2c}}$</td>
+  <td>RMS of adjacent-period difference $T_{n+1}-T_n$</td>
+  <td>Constant; $=\sqrt2\,\sigma_T$ for uncorrelated periods</td>
+  <td>The oscillator alone — the per-cycle random-walk step</td>
+</tr>
+<tr>
+  <td>Long-term / accumulated jitter (TIE)</td>
+  <td>$x_k$</td>
+  <td>Absolute timing error vs ideal clock after $k$ cycles</td>
+  <td>$\sigma_x(k)=\sqrt{k}\,\sigma_T$ &mdash; random-walk $\propto\sqrt{k}$</td>
+  <td>Free-running: unbounded. Bounded by PLL / injection / reset</td>
+</tr>
+<tr>
+  <td>Output VCO jitter</td>
+  <td>$\sigma_{\mathrm{PLL,VCO,arch}}$</td>
+  <td>RMS residual output jitter from VCO noise after the loop</td>
+  <td>$=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$</td>
+  <td>Effective suppression corner $f_{c,\mathrm{arch}}$ (the architecture)</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h2>Why c2c is the engine, and long-term is what must be bounded</h2>
+<p>The chain is short and rigid. Cycle-to-cycle jitter is a single per-cycle increment. Summed over
+$k$ cycles with no correction, it accumulates as a random walk whose RMS grows as $\sqrt{k}$ — the
+long-term jitter / TIE. That unbounded growth is fatal: phase wanders without limit, the $1/f^2$
+phase-noise skirt has no floor, and the eye closes. Every architecture on this site is a different
+mechanism for <em>truncating</em> the walk:</p>
+<ul>
+  <li>a feedback loop high-passes the VCO phase at a corner $f_{c}$ (Conventional, SSPLL, AFPLL, FPEC);</li>
+  <li>an injection pull adds a restoring force that bounds the walk up to the lock range $f_L$ (Injection-Locked PLL);</li>
+  <li>a hard edge replacement resets the walk to zero every $N$ cycles (MDLL).</li>
+</ul>
+<p>In all cases the input is the same $\sigma_{\mathrm{VCO,c2c}}$ and the output is a <em>bounded</em>
+RMS. The architecture decides only where the corner sits — hence the master formula
+$\sigma_{\mathrm{PLL,VCO,arch}}=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$ with
+$K_{\mathrm{arch}}=\tfrac{1}{\sqrt{16\pi}}\sqrt{f_0/f_{c,\mathrm{arch}}}$.</p>
+
+<h2>Watching the walk accumulate</h2>
+<p>The simulator integrates a per-VCO-cycle timing recursion (SPEC Eq. A4) with the same noise draw
+for every architecture, so the curves are directly comparable. With no correction at all, the timing
+error is a pure random walk — it diffuses away from zero, and a single realization can wander far
+before returning. The dashed envelope is the $\pm\sqrt{k}\,\sigma_T$ one-sigma band that the variance
+law predicts.</p>
+
+<div id="rwIllustration" class="chart"></div>
+<p class="figcap">Free-running VCO timing error vs VCO cycle (<code>PLL.rwInjectionSim().series.none</code>,
+in ps). The walk has no restoring force; its excursions grow without bound. Dashed lines mark the
+analytic $\pm\sqrt{k}\,\sigma_T$ one-sigma envelope with
+$\sigma_T=\sigma_{\mathrm{VCO,c2c}}/\sqrt2$.</p>
+
+<p>The envelope makes the scaling law explicit: accumulated-jitter RMS rises as $\sqrt{k}$. Below we
+plot that growth directly. The slope on a log–log axis is exactly $\tfrac12$, the unmistakable
+signature of a random walk (white-FM phase). This is the curve a PLL must "bend over" into a flat
+floor — and the flatter and lower it bends it, the smaller $K_{\mathrm{arch}}$.</p>
+
+<div id="jitterScales" class="chart"></div>
+<p class="figcap">Accumulated-jitter RMS vs number of elapsed cycles $k$ for a free-running oscillator,
+$\sigma_x(k)=\sqrt{k}\,\sigma_T$ with $\sigma_T=\texttt{PLL.defaults.sigmaC2C}/\sqrt2\approx21.2$ fs.
+Log–log axes; the $\tfrac12$ slope is the random-walk fingerprint.</p>
+
+<div class="note">
+  <span class="callout-t">Forward to Page 2</span>
+  <p style="margin:.2em 0 0">A random walk in time is white FM in frequency. Page 2 turns the single
+  number $\sigma_{\mathrm{VCO,c2c}}$ into the free-running phase-noise spectrum
+  $S_{\phi,\mathrm{VCO}}(f)=\dfrac{(2\pi f_0)^2 D}{(2\pi f)^2}$ with
+  $D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ — the canonical $-20$ dB/dec slope whose level is fixed
+  by exactly the per-cycle jitter we defined here. From there, every loop is just a high-pass on that
+  spectrum.</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+
+  // ---- Chart (a): free-running random walk (ps vs VCO cycle) + ±√k·σ_T envelope ----
+  var sim = PLL.rwInjectionSim({});           // engine: series.none is the free-running walk (ps)
+  var k = sim.t;                              // VCO cycle index (even cycles)
+  var walk = sim.series.none;                // timing error in ps
+
+  var sigT_s = PLL.defaults.sigmaC2C / Math.SQRT2;  // per-period jitter [s]
+  var sigT_ps = sigT_s * 1e12;
+  var envUp = k.map(function (kk) { return Math.sqrt(kk) * sigT_ps; });
+  var envDn = k.map(function (kk) { return -Math.sqrt(kk) * sigT_ps; });
+
+  PLLCharts.plot('rwIllustration', [
+    {
+      x: k, y: walk, mode: 'lines', name: 'free-running TIE',
+      line: { color: C.conv, width: 1.6 }
+    },
+    {
+      x: k, y: envUp, mode: 'lines', name: '+√k·σ_T (1σ)',
+      line: { color: C.injpll, width: 1.3, dash: 'dash' }
+    },
+    {
+      x: k, y: envDn, mode: 'lines', name: '−√k·σ_T (1σ)',
+      line: { color: C.injpll, width: 1.3, dash: 'dash' }, showlegend: false
+    }
+  ], {
+    title: 'Free-running accumulation: timing error is a random walk',
+    x: { title: 'VCO cycle  k' },
+    y: { title: 'timing error  x  [ps]' },
+    legendH: true
+  });
+
+  // ---- Chart (b): accumulated-jitter RMS vs k, free-running ∝ √k ----
+  var kk = [], rms = [];
+  var kmax = 1e6;
+  for (var i = 0; i < 200; i++) {
+    var kv = Math.pow(10, (i / 199) * Math.log10(kmax));  // 1 → 1e6, log-spaced
+    if (kv < 1) kv = 1;
+    kk.push(kv);
+    rms.push(Math.sqrt(kv) * sigT_ps * 1000);             // ps → fs
+  }
+
+  PLLCharts.plot('jitterScales', [
+    {
+      x: kk, y: rms, mode: 'lines', name: 'free-running  σ_x(k)=√k·σ_T',
+      line: { color: C.conv, width: 2 }
+    }
+  ], {
+    title: 'Accumulated-jitter RMS grows as √k (slope ½, log–log)',
+    x: { type: 'log', title: 'number of elapsed cycles  k' },
+    y: { type: 'log', title: 'accumulated-jitter RMS  σ_x  [fs]' },
+    legendH: true
+  });
+})();
+</script>
+</body>
+</html>

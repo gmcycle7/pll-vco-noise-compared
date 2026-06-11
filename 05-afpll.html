@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Analog feedforward PLL: extending the effective VCO-noise suppression corner without the stability penalty.">
+<link rel="icon" href="favicon.svg">
+<title>AFPLL / Feedforward PLL Deep Dive | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="05">
+
+<!-- CONTENT -->
+<div class="crumb">Page 5 · Architecture 3 of 6 · Analog feedforward</div>
+<h1>AFPLL — Analog Feedforward PLL</h1>
+<p class="subtitle">An analog feedforward path injects a correction proportional to the detected
+phase error <em>directly ahead of the VCO control node</em>, adding loop gain at higher offset
+without paying the closed-loop stability penalty. The effective VCO-suppression corner moves out
+to $(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$ — a genuine, if modest, <strong>direct</strong> VCO-noise
+reduction.</p>
+
+<div class="key">
+  <span class="callout-t">Where AFPLL sits on the spine</span>
+  <p style="margin:.2em 0 0">Every architecture imposes a high-pass on VCO phase with an effective
+  corner $f_{c,\mathrm{arch}}$, and the output VCO jitter follows the master formula</p>
+  $$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+  <p style="margin:.4em 0 0">AFPLL keeps the constant $\tfrac{1}{\sqrt{16\pi}}\approx0.141$ and the
+  $\sqrt{f_0/f_c}$ law — it only moves the corner, from $f_{\mathrm{BW}}$ to
+  $(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$.</p>
+</div>
+
+<h2>The feedforward mechanism: extending the corner, not raising the loop</h2>
+<p>A conventional PLL closes its VCO high-pass corner at the loop bandwidth $f_{\mathrm{BW}}$, and
+that bandwidth is capped — by stability (you need $f_{\mathrm{BW}}\lesssim f_{\mathrm{ref}}/20$ for
+adequate phase margin in a sampled charge-pump loop) and by input noise (a wider loop admits more
+PFD/CP/reference noise). The conventional loop is therefore stuck with</p>
+$$ f_{c,\mathrm{conv}} = f_{\mathrm{BW}},\qquad
+   K_{\mathrm{conv}} = 0.141\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}. $$
+
+<p>AFPLL breaks this by adding a second, <em>feedforward</em> correction path. The phase detector's
+output is not only integrated by the slow loop filter; a scaled, broadband copy of it is summed
+<strong>directly onto the VCO control voltage</strong>, ahead of the integrating filter. Because this
+path does not run around the integrating pole, it supplies extra loop gain at offsets <em>above</em>
+$f_{\mathrm{BW}}$ without rotating the open-loop phase toward instability. With a feedforward
+correction factor $A_{\mathrm{ff}}$, the effective VCO-suppression corner extends to</p>
+$$ \boxed{\,f_{c,\mathrm{afpll}} = (1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}\,}. $$
+
+<p>The VCO transfer is still a first-order high-pass $H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$,
+just with its corner pushed out by the factor $1+A_{\mathrm{ff}}$. Substituting into the master
+integral $\sigma_{\mathrm{PLL,VCO}}^2 = D/(8\pi f_c)$ gives</p>
+$$ K_{\mathrm{afpll}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}}
+   = \frac{K_{\mathrm{conv}}}{\sqrt{1+A_{\mathrm{ff}}}}. $$
+
+<div class="note">
+  <span class="callout-t">Canonical operating point</span>
+  <p style="margin:.2em 0 0">At $f_0=20\ \mathrm{GHz}$, $f_{\mathrm{ref}}=1\ \mathrm{GHz}$, $N=20$,
+  $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ with the default $A_{\mathrm{ff}}=3$: the corner moves from
+  $2\ \mathrm{MHz}$ out to $(1{+}3)\times2 = 8\ \mathrm{MHz}$, so</p>
+  $$ K_{\mathrm{afpll}} = 0.141\sqrt{\frac{20\,\mathrm{GHz}}{4\times 2\,\mathrm{MHz}}}
+     = \frac{14.1}{\sqrt{4}} \approx 7.05, $$
+  <p style="margin:.4em 0 0">exactly <strong>half</strong> of $K_{\mathrm{conv}}\approx14.1$. The
+  $\sqrt{\cdot}$ is why $A_{\mathrm{ff}}=3$ buys a factor of 2, not 4: VCO jitter scales as
+  $f_c^{-1/2}$, so each doubling of the corner only buys $\sqrt 2$ in RMS.</p>
+</div>
+
+<h2>In-band VCO noise drops as the corner moves out</h2>
+<p>The plot below overlays the AFPLL and conventional output phase-noise profiles at the canonical
+point, both pulled from the engine. The two free-running VCO spectra are identical $1/f^2$ ramps;
+what differs is the corner at which the loop stops suppressing the VCO. AFPLL's corner sits at
+$8\ \mathrm{MHz}$ versus the conventional $2\ \mathrm{MHz}$, so over the decade between them AFPLL
+holds the suppressed floor while the conventional loop has already handed control back to the bare
+VCO. The integrated area under the VCO contribution — the RMS VCO jitter — shrinks by $\sqrt{1+A_{\mathrm{ff}}}$.</p>
+
+<div id="afpllPN" class="chart"></div>
+<p class="figcap">Output phase noise, AFPLL vs Conventional, from <code>PLL.phaseNoise('afpll',{})</code>
+and <code>PLL.phaseNoise('conv',{})</code> at the canonical point. The free-running VCO ($1/f^2$)
+is shown dashed. AFPLL's VCO corner is pushed from $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ to
+$(1{+}A_{\mathrm{ff}})f_{\mathrm{BW}}=8\ \mathrm{MHz}$ (dotted markers), lowering in-band VCO noise
+across the intervening decade.</p>
+
+<p>Note the second benefit visible in the floor: because the feedforward correction also drives the
+phase detector's error forward, AFPLL can <strong>cancel reference / PFD noise</strong> as well —
+the in-band floor is divided by the feedforward gain. AFPLL is therefore at its best when the
+design is <em>reference- or PD-noise-dominant</em> and you want to push the bandwidth out without
+provoking instability.</p>
+
+<h2>How far does <span class="eqbadge">$A_{\mathrm{ff}}$</span> take you?</h2>
+<p>Because $K_{\mathrm{afpll}}=K_{\mathrm{conv}}/\sqrt{1+A_{\mathrm{ff}}}$, the return on feedforward
+gain has diminishing slope. The sweep below is computed point-by-point from
+<code>PLL.kArch('afpll',{Aff:v})</code>; the conventional baseline ($A_{\mathrm{ff}}=0$) and the
+canonical default ($A_{\mathrm{ff}}=3$) are marked.</p>
+
+<div id="afpllK" class="chart"></div>
+<p class="figcap">$K_{\mathrm{afpll}}$ vs feedforward factor $A_{\mathrm{ff}}$ from
+<code>PLL.kArch('afpll',{Aff:v})</code>. At $A_{\mathrm{ff}}=0$ it coincides with
+$K_{\mathrm{conv}}\approx14.1$; at the canonical default $A_{\mathrm{ff}}=3$ it reaches
+$\approx7.05$, half of conventional. The $1/\sqrt{1+A_{\mathrm{ff}}}$ shape means each further unit
+of feedforward gain buys progressively less.</p>
+
+<h4>Where AFPLL lands among the seven</h4>
+<p>Put side by side at the same fixed bandwidth (VCO noise only), AFPLL is a real but modest step
+below the conventional and SSPLL baseline, and it sits above the more aggressive corner-movers. The
+$K$ values below come from <code>PLL.jitterRatioTable({})</code>; AFPLL is highlighted.</p>
+
+<div id="afpllBar" class="chart short"></div>
+<p class="figcap">$K_{\mathrm{arch}}=\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$ for all seven
+architectures at the canonical point, from <code>PLL.jitterRatioTable({})</code>. AFPLL (highlighted)
+halves the conventional baseline; FPEC pushes the corner further, while MDLL (reset) and the
+injection-locked PLL (lock-range corner) operate on entirely different mechanisms.</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>Architecture</th><th>VCO corner</th><th>$K_{\mathrm{arch}}$</th><th>rel. to conv</th><th>Suppression mechanism</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>Conventional</td><td>$f_{\mathrm{BW}}$</td><td>$14.1$</td><td>$1.00$</td><td>loop feedback up to $f_{\mathrm{BW}}$</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>$f_{\mathrm{BW}}$ (same)</td><td>$14.1$</td><td>$1.00$</td><td>input-side only — no VCO-transfer change at fixed BW</td></tr>
+<tr><td><span class="chip c-afpll"></span><strong>AFPLL</strong></td><td>$(1{+}A_{\mathrm{ff}})f_{\mathrm{BW}}$</td><td><strong>$7.1$</strong></td><td><strong>$0.50$</strong></td><td>feedforward extends VCO corner; can cancel ref/PFD noise</td></tr>
+<tr><td><span class="chip c-fpec"></span>Fast Phase-Error Corr.</td><td>$(1{+}\beta)f_{\mathrm{BW}}$</td><td>$6.3$</td><td>$0.45$</td><td>switched/fast correction transiently widens BW</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>$\approx f_{\mathrm{ref}}$</td><td>$2.24$</td><td>$0.16$</td><td>hard reset truncates the random walk every $N$ cycles</td></tr>
+<tr><td><span class="chip c-injpll"></span>Injection-Locked PLL</td><td>$\approx f_L$</td><td>$3.99$</td><td>$0.28$</td><td>injection pulling suppresses VCO phase up to $f_L$</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>The penalty: feedforward path matching</h2>
+<p>AFPLL's correction is only as good as the analog path that delivers it. The feedforward gain and
+delay must <strong>match</strong> what the VCO control node expects; any mismatch — gain error, group
+delay, or limited feedforward-amplifier bandwidth — limits the cancellation and erodes the effective
+$A_{\mathrm{ff}}$. In the limit of a perfectly mismatched or band-limited feedforward path,
+$A_{\mathrm{ff}}\to 0$ and AFPLL degenerates back to the conventional corner at $f_{\mathrm{BW}}$.
+The cost is added analog complexity (a second precision summing path) and a feedforward amplifier
+whose own bandwidth and noise must clear the corner you are trying to reach.</p>
+
+<div class="warnbox">
+  <span class="callout-t">Contrast — AFPLL vs the other corner-movers</span>
+  <ul style="margin:.3em 0 0">
+    <li><strong>vs SSPLL:</strong> SSPLL is <em>input-side only</em> — at fixed bandwidth it does not
+    touch the VCO transfer ($K_{\mathrm{sspll}}=K_{\mathrm{conv}}\approx14.1$); it lowers
+    input-referred PD/CP noise so the loop can later be widened. AFPLL acts directly on the VCO
+    corner.</li>
+    <li><strong>vs FPEC (next page):</strong> FPEC widens the effective bandwidth through
+    <em>switched / fast correction dynamics</em> (a transient, time-varying loop), reaching
+    $(1{+}\beta)f_{\mathrm{BW}}$ with $\beta=4$ — a steeper $K\approx6.3$ — at the price of a
+    correction transient and switch artifact, rather than AFPLL's static analog matching.</li>
+    <li><strong>vs Injection-locked (Page 8):</strong> injection abandons the loop-bandwidth corner
+    entirely, replacing it with the oscillator <em>lock range</em> $f_L\gg f_{\mathrm{BW}}$ via direct
+    oscillator pulling — a different physical mechanism (Adler dynamics), not an analog feedforward
+    sum.</li>
+  </ul>
+</div>
+
+<h2>AFPLL final card</h2>
+<div class="key">
+  <span class="callout-t">The five answers for AFPLL (SPEC §11)</span>
+  <ol style="margin:.3em 0 0">
+    <li><strong>$K$ at fixed BW:</strong>
+      $K_{\mathrm{afpll}} = 0.141\sqrt{\dfrac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}}\approx 7.1$
+      at the canonical point ($A_{\mathrm{ff}}=3$) — half of $K_{\mathrm{conv}}$.</li>
+    <li><strong>$F$ at optimum BW:</strong>
+      $F_{\mathrm{afpll}} = \sqrt{2}\,\big(AB/(1+A_{\mathrm{ff}})\big)^{1/4}$ — the VCO coefficient
+      $A$ is reduced by $1+A_{\mathrm{ff}}$.</li>
+    <li><strong>Direct VCO reduction or only input?</strong> <span class="tag mid">partial direct + input</span>
+      — it extends the VCO suppression corner (direct) <em>and</em> can cancel reference/PFD noise (input).</li>
+    <li><strong>Main penalty:</strong> <span class="tag bad">feedforward path matching</span> — gain/delay
+      mismatch limits cancellation; added analog complexity; feedforward-amplifier bandwidth.</li>
+    <li><strong>Best scenario:</strong> <span class="tag good">reference / PD-noise-dominant</span>
+      designs where you want to push bandwidth out without instability.</li>
+  </ol>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body. */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---- Chart (a): output phase noise, AFPLL vs Conventional ----
+  var pnA = PLL.phaseNoise('afpll', {});
+  var pnC = PLL.phaseNoise('conv', {});
+  var fBW   = PLL.defaults.fBW;                  // 2 MHz
+  var fcAf  = PLL.fcArch('afpll', {});           // (1+Aff)*fBW = 8 MHz
+
+  var tracesPN = [
+    { x: pnC.f, y: pnC.free, name: 'Free-running VCO ($1/f^2$)', mode: 'lines',
+      line: { color: C.conv, width: 1.4, dash: 'dash' }, opacity: 0.6 },
+    { x: pnC.f, y: pnC.L, name: 'Conventional output', mode: 'lines',
+      line: { color: C.conv, width: 2.4 } },
+    { x: pnA.f, y: pnA.L, name: 'AFPLL output', mode: 'lines',
+      line: { color: C.afpll, width: 2.6 } }
+  ];
+  PLLCharts.plot('afpllPN', tracesPN, {
+    x: { type: 'log', title: 'offset frequency $f$ [Hz]' },
+    y: { title: '$\\mathcal{L}(f)$ [dBc/Hz]' },
+    legendH: true,
+    shapes: [ PLLCharts.vline(fBW, C.conv, 'dot'), PLLCharts.vline(fcAf, C.afpll, 'dot') ],
+    annotations: [
+      PLLCharts.ann(fBW, 0.06, 'conv corner 2 MHz', C.conv),
+      PLLCharts.ann(fcAf, 0.16, 'AFPLL corner 8 MHz', C.afpll)
+    ]
+  });
+
+  // ---- Chart (b): K_afpll vs A_ff sweep ----
+  var aff = [], kArr = [];
+  for (var v = 0; v <= 8.0001; v += 0.25) { aff.push(v); kArr.push(PLL.kArch('afpll', { Aff: v })); }
+  var kConv = PLL.kArch('conv', {});
+  var kDef  = PLL.kArch('afpll', {});            // Aff = 3 default
+
+  var tracesK = [
+    { x: aff, y: kArr, name: '$K_{\\mathrm{afpll}}(A_{\\mathrm{ff}})$', mode: 'lines',
+      line: { color: C.afpll, width: 2.8 } },
+    { x: [0], y: [kConv], name: 'conv ($A_{\\mathrm{ff}}{=}0$): 14.1', mode: 'markers',
+      marker: { color: C.conv, size: 11, symbol: 'circle' } },
+    { x: [3], y: [kDef], name: 'default $A_{\\mathrm{ff}}{=}3$: 7.05', mode: 'markers',
+      marker: { color: C.afpll, size: 13, symbol: 'diamond',
+                line: { color: '#fff', width: 1 } } }
+  ];
+  PLLCharts.plot('afpllK', tracesK, {
+    x: { title: 'feedforward factor $A_{\\mathrm{ff}}$' },
+    y: { title: '$K_{\\mathrm{afpll}}=\\sigma_{\\mathrm{PLL,VCO}}/\\sigma_{\\mathrm{VCO,c2c}}$', range: [0, 15] },
+    legendH: true,
+    shapes: [ PLLCharts.vline(3, C.afpll, 'dot') ]
+  });
+
+  // ---- Chart (c): K for all seven, AFPLL highlighted ----
+  var tbl = PLL.jitterRatioTable({});
+  var labels = tbl.map(function(r){ return PLL.LABELS[r.arch]; });
+  var kvals  = tbl.map(function(r){ return r.K; });
+  var colors = tbl.map(function(r){ return C[r.arch]; });
+  var widths = tbl.map(function(r){ return r.arch === 'afpll' ? 3 : 0; });
+  var ktext  = tbl.map(function(r){ return r.K.toFixed(2); });
+
+  var tracesBar = [{
+    type: 'bar', x: labels, y: kvals, text: ktext, textposition: 'outside',
+    textfont: { color: PLLCharts.INK, size: 12 },
+    marker: { color: colors, line: { color: '#fff', width: widths } },
+    hovertemplate: '%{x}<br>K = %{y:.2f}<extra></extra>'
+  }];
+  PLLCharts.plot('afpllBar', tracesBar, {
+    x: { title: '' },
+    y: { title: '$K_{\\mathrm{arch}}$ (lower = better)', range: [0, 16] },
+    showlegend: false
+  });
+})();
+</script>
+</body>
+</html>

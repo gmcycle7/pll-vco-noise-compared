@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Optimum-bandwidth comparison with input noise: each architecture picks its best loop bandwidth, plus the injection-locked PLL two-knob optimization.">
+<link rel="icon" href="favicon.svg">
+<title>Optimum Bandwidth with Input Noise | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="11">
+
+<div class="crumb">Page 11 · input noise back on · each loop picks its best bandwidth</div>
+<h1>Optimum Bandwidth with Input Noise</h1>
+<p class="subtitle">Fixed bandwidth (Page 10) isolated the VCO term. Real loops also carry input-side
+noise — reference, PFD, charge pump, divider — and that term grows with bandwidth. The VCO term falls
+with bandwidth, the input term rises, and somewhere in between each architecture has a best bandwidth
+and a best achievable jitter. That trade is where SSPLL, AFPLL and FPEC finally earn their keep.</p>
+
+<h2>The trade-off</h2>
+<p>Write the total output jitter as an uncorrelated sum of a VCO term that falls with bandwidth and an
+input term that rises with it:</p>
+$$ \sigma_{\mathrm{total}}^2(f_{\mathrm{BW}}) = \underbrace{\frac{A}{f_{\mathrm{BW}}}}_{\text{VCO}}
+   + \underbrace{B\,f_{\mathrm{BW}}}_{\text{input}} + \sigma_{\mathrm{floor}}^2,\qquad
+   A=\tfrac{1}{16\pi}f_0\sigma_{\mathrm{VCO,c2c}}^2. $$
+<p>Setting $d\sigma_{\mathrm{total}}^2/df_{\mathrm{BW}}=0$ gives the classic geometric-mean optimum:</p>
+$$ f_{\mathrm{BW,opt}}=\sqrt{A/B},\qquad
+   \sigma_{\mathrm{total,min}}=\sqrt{2}\,(AB)^{1/4}\propto(\sigma_{\mathrm{VCO,c2c}}\,\sigma_{\mathrm{in}})^{1/2}
+   = F_{\mathrm{arch}}(\sigma_{\mathrm{VCO,c2c}},\sigma_{\mathrm{in}},f_{\mathrm{out}},f_{\mathrm{ref}},N). $$
+
+<div class="note">
+  <span class="callout-t">How each architecture moves $A$, $B$, or the floor</span>
+  <ul style="margin:.3em 0 0">
+    <li><b>SSPLL</b> shrinks $B$ (input noise) → $f_{\mathrm{BW,opt}}$ rises, $\sigma_{\mathrm{total,min}}$ falls. Pure input-side win.</li>
+    <li><b>AFPLL / FPEC</b> shrink $A$ (effective VCO term) by $1{+}A_{\mathrm{ff}}$ / $1{+}\beta$ → lower VCO floor at any BW.</li>
+    <li><b>MDLL</b> fixes the VCO term at $\tfrac{\sqrt N}{2}\sigma_{\mathrm{c2c}}$ (reset, BW-independent); BW only tracks frequency. Floor = reset/mux DJ.</li>
+    <li><b>Injection-Locked PLL</b> fixes the VCO term at $K_{\mathrm{inj}}\sigma_{\mathrm{c2c}}$ (set by $f_L$, BW-independent) <em>and</em> suppresses input noise inside $f_L$. Floor = injection-source noise + spur, valid only if $|\Delta\omega|&lt;\omega_L$.</li>
+  </ul>
+</div>
+
+<h2>Each architecture's $\sigma_{\mathrm{total}}(f_{\mathrm{BW}})$ and its minimum</h2>
+<div id="optCurves" class="chart tall"></div>
+<p class="figcap"><b>Fig. 10.1</b> — Total output jitter vs loop bandwidth for all seven architectures
+(dots mark each $f_{\mathrm{BW,opt}}$). The V-shaped curves (conv, SSPLL, AFPLL, FPEC) trade VCO against
+input noise; MDLL and the injection-locked PLL are nearly flat-then-floored because their VCO term is
+decoupled from $f_{\mathrm{BW}}$. <code>PLL.totalJitterCurve / PLL.optimumBW</code>.</p>
+
+<div id="optTable"></div>
+
+<h2>The injection-locked PLL is a two-knob optimization</h2>
+<p>Every other architecture has a single optimizer: the loop bandwidth. The injection-locked PLL has
+<b>two</b>, and they optimize different things:</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Knob</th><th>Symbol</th><th>What it sets</th></tr></thead>
+<tbody>
+<tr><td>Loop bandwidth</td><td>$f_{\mathrm{BW,opt}}$</td><td>frequency tracking &amp; low-frequency phase correction (keeps the VCO on $Nf_{\mathrm{inj}}$ over PVT)</td></tr>
+<tr><td>Injection strength / lock range</td><td>$\omega_{\mathrm{inj,opt}}$ or $\alpha_{\mathrm{inj,opt}}$</td><td>the VCO phase-noise suppression band $f_L$</td></tr>
+</tbody></table></div>
+<p>They are not the same optimum: you want $f_{\mathrm{BW}}$ <em>small</em> (just enough to track) to
+keep PFD/CP noise out, and $f_L$ <em>large</em> (strong injection) to crush VCO noise. So the minimum
+cannot collapse to a single $K\sigma_{\mathrm{c2c}}$. It is a genuine multivariable function:</p>
+$$ \boxed{\;\sigma_{\mathrm{total,min,injPLL}} = F_{\mathrm{injPLL}}
+   (\sigma_{\mathrm{VCO,c2c}},\sigma_{\mathrm{in}},\sigma_{\mathrm{inj}},
+    f_{\mathrm{out}},f_{\mathrm{ref}},N,\omega_{\mathrm{inj}},\Delta\omega)\;}$$
+$$ \approx \sqrt{\;\underbrace{K_{\mathrm{inj}}^2\sigma_{\mathrm{VCO,c2c}}^2}_{\text{residual VCO}}
+   +\underbrace{N^2\sigma_{\mathrm{inj}}^2}_{\text{injection-source floor}}
+   +\underbrace{\sigma_{\mathrm{in}}^2\big|_{f_L\text{-suppressed}}}_{\text{input residual}}
+   +\underbrace{\sigma_{\mathrm{spur}}^2}_{\text{inj / pseudo-lock spur}}\;},\qquad
+   \text{valid only if } |\Delta\omega|&lt;\omega_L. $$
+<p>It explicitly depends on the injection-source jitter $\sigma_{\mathrm{inj}}$, the lock range through
+$\omega_{\mathrm{inj}}$, the frequency offset $\Delta\omega$, and the injection spur — none of which
+appear in the conventional $K\sigma_{\mathrm{c2c}}$.</p>
+
+<h2>PVT walks the injection-locked PLL off a cliff</h2>
+<div id="pvtCurve" class="chart"></div>
+<p class="figcap"><b>Fig. 10.2</b> — Injection-locked PLL minimum jitter vs the PVT frequency offset
+$\Delta f$. While $|\Delta f|&lt;f_L$ the injection holds and jitter is flat; once $\Delta f$ exceeds the
+lock range the loop drops into pseudo-locking and the jitter explodes. This cliff — absent from the
+other six — is why the PLL underneath (which keeps $\Delta f$ small) is mandatory.
+<code>PLL.optimumBW('injpll',{dFreq})</code>.</p>
+
+<h2>$F_{\mathrm{arch}}$ at a glance</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Architecture</th><th>$F_{\mathrm{arch}}$ form</th><th>$f_{\mathrm{BW,opt}}$ behavior</th><th>Direct VCO reduction?</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>Conventional</td><td>$\sqrt2(AB)^{1/4}$</td><td>VCO/input crossover</td><td>no (baseline)</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>$\sqrt2(AB/G_{ss})^{1/4}$</td><td>rises (lower input noise)</td><td><b>no</b> — input-side, lets BW rise</td></tr>
+<tr><td><span class="chip c-afpll"></span>AFPLL</td><td>$\sqrt2(AB/(1{+}A_{\mathrm{ff}}))^{1/4}$</td><td>lower (smaller $A$)</td><td>partial</td></tr>
+<tr><td><span class="chip c-fpec"></span>FPEC</td><td>$\sqrt2(AB/(1{+}\beta))^{1/4}$</td><td>lower</td><td>partial</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>$\sqrt{(\tfrac{\sqrt N}{2}\sigma_{\mathrm{c2c}})^2+\sigma_{\mathrm{ref}}^2+\sigma_{\mathrm{mux}}^2}$</td><td>small (track only)</td><td><b>yes</b> (reset), $\sqrt N$ floor + DJ</td></tr>
+<tr><td><span class="chip c-injpll"></span>Injection-Locked PLL</td><td>$F_{\mathrm{injPLL}}(\dots,\sigma_{\mathrm{inj}},\omega_{\mathrm{inj}},\Delta\omega)$</td><td>small (track) + separate $\omega_{\mathrm{inj,opt}}$</td><td><b>yes</b> — directly, up to $f_L$</td></tr>
+<tr><td><span class="chip c-firfn"></span>FIR Fractional-N PLL</td><td>$\sqrt{A/f_{\mathrm{BW}}+(B/G_{\mathrm{FIR}})f_{\mathrm{BW}}+\sigma_{\Delta\Sigma}^2}$</td><td>large — up to $f_{\mathrm{REF}}/4$</td><td><b>yes</b> — enables the widest BW</td></tr>
+</tbody></table></div>
+
+<div class="key">
+  <span class="callout-t">The headline</span>
+  At its optimum each loop lands at <span id="optSummary">…</span> Three architectures decouple the VCO
+  term from the loop bandwidth — MDLL by hard reset, the injection-locked PLL by injection pulling, and
+  the FIR fractional-N PLL by removing the ΔΣ bandwidth cap — and they win. Everything else is trading
+  one bandwidth-limited noise against another.</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  var C = PLL.COLORS, L = PLL.LABELS;
+
+  // Fig 10.1 — total jitter curves + optimum dots
+  (function () {
+    var traces = [];
+    PLL.ARCHS.forEach(function (a) {
+      var o = PLL.optimumBW(a, {}), c = o.curve;
+      traces.push({ x: c.fBW.map(function (v) { return v / 1e6; }),
+        y: c.total.map(function (v) { return v * 1e15; }), name: L[a], mode: 'lines',
+        line: { color: C[a], width: a === 'injpll' || a === 'mdll' ? 2.6 : 1.8 } });
+      traces.push({ x: [o.fBWopt / 1e6], y: [o.sigmaTotalMin * 1e15], mode: 'markers',
+        marker: { color: C[a], size: 9, line: { color: '#0f1419', width: 1.5 } },
+        showlegend: false, hovertemplate: L[a] + ': %{y:.0f} fs @ %{x:.1f} MHz<extra></extra>' });
+    });
+    PLLCharts.plot('optCurves', traces, {
+      x: { type: 'log', title: 'Loop bandwidth f_BW (MHz)' },
+      y: { title: 'σ_total (fs)', range: [0, 400] }, legendH: true });
+  })();
+
+  // optimum table + summary sentence
+  (function () {
+    var html = '<div class="tablewrap"><table><thead><tr><th>Architecture</th><th>f_BW,opt</th>' +
+      '<th>σ_total,min</th><th>σ_VCO @opt</th><th>σ_in @opt</th></tr></thead><tbody>';
+    var parts = [];
+    PLL.ARCHS.forEach(function (a) {
+      var o = PLL.optimumBW(a, {});
+      var tag = o.sigmaTotalMin < 100e-15 ? 'good' : o.sigmaTotalMin < 175e-15 ? 'mid' : 'bad';
+      html += '<tr><td><span class="chip c-' + a + '"></span>' + L[a] + '</td>' +
+        '<td>' + (o.fBWopt / 1e6).toFixed(1) + ' MHz</td>' +
+        '<td><span class="tag ' + tag + '">' + (o.sigmaTotalMin * 1e15).toFixed(0) + ' fs</span></td>' +
+        '<td>' + (o.sigmaVco * 1e15).toFixed(0) + ' fs</td>' +
+        '<td>' + (o.sigmaIn * 1e15).toFixed(0) + ' fs</td></tr>';
+      parts.push(L[a] + ' ' + (o.sigmaTotalMin * 1e15).toFixed(0) + ' fs');
+    });
+    html += '</tbody></table></div>';
+    document.getElementById('optTable').innerHTML = html;
+    document.getElementById('optSummary').textContent = parts.join(', ') + '.';
+  })();
+
+  // Fig 10.2 — PVT cliff
+  (function () {
+    var df = [], sig = [];
+    for (var i = 0; i <= 60; i++) { var d = i / 60 * 50e6; df.push(d / 1e6);
+      sig.push(PLL.optimumBW('injpll', { dFreq: d }).sigmaTotalMin * 1e15); }
+    var fLmhz = PLL.fL({}) / 1e6;
+    PLLCharts.plot('pvtCurve', [
+      { x: df, y: sig, mode: 'lines', line: { color: C.injpll, width: 2.6 }, name: 'σ_total,min' }
+    ], { x: { title: 'PVT frequency offset Δf (MHz)' }, y: { title: 'σ_total,min (fs)' },
+         showlegend: false, shapes: [PLLCharts.vline(fLmhz, C.injpll, 'dash')],
+         annotations: [PLLCharts.ann(fLmhz, 0.5, ' lock range f_L', C.injpll),
+                       PLLCharts.ann(38, 0.85, 'pseudo-locking →', '#ff6b6b')] });
+  })();
+})();
+</script>
+</body>
+</html>

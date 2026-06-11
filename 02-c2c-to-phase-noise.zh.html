@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="單一個週期間（cycle-to-cycle）抖動數值，如何透過隨機漫步（random walk）模型轉換成自由運行 VCO 的 1/f^2 相位雜訊頻譜。">
+<link rel="icon" href="favicon.svg">
+<title>從 VCO C2C 抖動到相位雜訊 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="02" data-lang="zh">
+
+<div class="crumb">第 2 頁 · 自由運行 VCO · 貫穿後續每一頁的隨機漫步模型</div>
+<h1>從 VCO 週期間（Cycle-to-Cycle）抖動到相位雜訊</h1>
+<p class="subtitle">自由運行振盪器沒有任何參考可依靠，因此其時序誤差是一種隨機漫步
+（random walk）——一個變異數無上界持續增長的維納過程（Wiener process）。我們將說明，這單一張圖像
+如何把<em>一個</em>實測數值 $\sigma_{\mathrm{VCO,c2c}}$，轉換成一整條具有典型 $1/f^2$
+（−20 dB/dec）斜率的相位雜訊曲線。本研究中的每一種架構，究其本質，都是一台用來
+截斷該漫步的機器；從第 3 頁開始，問的只是每一種架構<em>在何處</em>把它切斷。</p>
+
+<div class="key">
+  <span class="callout-t">先講結論</span>
+  <p style="margin:.2em 0 0">對自由運行 VCO 而言，每週期的時序變異數 $\sigma_T^2$ 是
+  <em>唯一</em>的自由度。它決定了擴散率 $D$，$D$ 決定了時序抖動 PSD，
+  時序抖動 PSD 又決定了相位雜訊 PSD。因此</p>
+  $$ \boxed{\;\sigma_{\mathrm{VCO,c2c}}\;\Longleftrightarrow\;\text{one }1/f^2\text{ free-running phase-noise line}\;} $$
+  <p style="margin:.4em 0 0">斜率永遠是 −20 dB/dec；而<em>位準</em>完全由
+  $\sigma_{\mathrm{VCO,c2c}}$ 決定。振盪器的其他特性都不會進入這條線。</p>
+</div>
+
+<h2>1 · 自由運行的時序抖動是一個維納過程</h2>
+
+<p>在孤立的振盪器中，每個週期都會被獨立地擾動：諧振槽（tank）每一個週期都會稍微早一點或
+稍微晚一點越過門檻——而且由於沒有回授把它拉回來，這個誤差永遠不會被遺忘。因此第 $k$ 個邊緣的
+絕對時序誤差 $x$ 是一連串獨立增量的總和，也就是離散的<strong>隨機漫步（random walk）</strong>，
+在連續極限下則是<strong>維納過程（Wiener process）</strong>。它的定義性質是變異數會
+<em>隨時間線性</em>累積。</p>
+
+<p>量化每一步的增量。週期間抖動（cycle-to-cycle jitter）$\sigma_{\mathrm{VCO,c2c}}$ 是相鄰兩個
+週期<em>差值</em>的 RMS；而單一週期（絕對）抖動為</p>
+
+$$ \sigma_{T}=\frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}, $$
+
+<p>這就是把兩個獨立且等變異數量的差值關聯回其中之一的那個標準 $\sqrt2$（已在第 1 頁建立）。
+因此每個 VCO 週期加進 $x$ 的變異數為 $\sigma_T^2$。由於 VCO 每秒完成 $f_0$ 個週期，
+變異數累積的速率為</p>
+
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 , $$
+
+<p>即隨機漫步的<strong>擴散率（diffusion rate）</strong>。這個 $D$ 就是自由運行 VCO 的全部指紋
+——一個帶有（時間）$^2$/時間 = 時間單位的純量。在典型操作點
+（$f_0 = 20\text{ GHz}$，$\sigma_{\mathrm{VCO,c2c}} = 30\text{ fs}$）下，其值為
+$D = \tfrac12(30\times10^{-15})^2(20\times10^{9}) \approx 9.0\times10^{-18}\,$s。</p>
+
+<div class="note">
+  <span class="callout-t">為何稱為「white-FM」</span>
+  <p style="margin:.2em 0 0">每週期固定的<em>時序</em>變異數，等價於一個平坦
+  （白色）的<em>頻率</em>起伏頻譜。對白頻率雜訊積分一次，會得到隨機漫步的相位——也就是
+  Leeson 模型中的「white-FM」區域。那一次積分恰恰就是我們即將推導的
+  $1/f^2$ 相位雜訊斜率；其中沒有任何擬合參數，只有 $D$。</p>
+</div>
+
+<h2>2 · 從漫步到時序抖動 PSD</h2>
+
+<p>具有擴散率 $D$ 的維納過程，其單邊功率譜密度會隨頻率的平方下降。自由運行 VCO 的
+時序抖動 PSD 為</p>
+
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2}. $$
+
+<p>直觀理解：對白增量過程（在 $f$ 上平坦）積分一次，會在振幅上引入一個
+$1/(2\pi f)$ 因子，因此在功率上是 $1/(2\pi f)^2$。低偏移（緩慢）的漂移非常巨大；快速
+起伏則非常微小。這個漫步之所以具有無上界的總變異數，正是因為當 $f\to0$ 時 $S_{x}$ 發散
+——這是沒有絕對時間參考的振盪器的標誌。</p>
+
+<h2>3 · 從時序抖動到相位雜訊：$1/f^2$ 曲線</h2>
+
+<p>過量相位與時序抖動是同一個物理量、只是單位不同。時序誤差
+$x$ 對應到一個過量相位</p>
+
+$$ \phi = 2\pi f_0\, x \quad\Longrightarrow\quad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\, S_{x,\mathrm{VCO}}(f)
+   = \frac{(2\pi f_0)^2\, D}{(2\pi f)^2}. $$
+
+<p>有兩點可以讀出。第一，對偏移的依賴純粹是 $1/f^2$：以分貝表示就是
+一條斜率為 $-20\text{ dB/dec}$ 的直線，也就是<strong>典型自由運行斜率</strong>。第二，
+位準由 $(2\pi f_0)^2 D = (2\pi f_0)^2\cdot\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ 決定——
+也就是完全由 $\sigma_{\mathrm{VCO,c2c}}$ 決定（在 $f_0$ 固定時）。改變 $\sigma_{\mathrm{VCO,c2c}}$，
+整條線就會垂直平移；斜率永遠不變。</p>
+
+<p>相位雜訊規格書引用的是以 dBc/Hz 為單位的單邊帶比值 $L(f)$，它是單邊
+相位 PSD 的一半再取對數刻度：</p>
+
+$$ L(f) = 10\log_{10}\!\left(\frac{S_{\phi,\mathrm{VCO}}(f)}{2}\right)\;[\text{dBc/Hz}]. $$
+
+<p>下方圖表正是為典型 VCO 繪製這個 $L(f)$，直接取自引擎的
+自由運行輸出，並標註了 $-20\text{ dB/dec}$ 的參考斜率。</p>
+
+<div id="freePN" class="chart"></div>
+<p class="figcap"><b>圖 1 — 自由運行 VCO 相位雜訊。</b>$L(f)$ 取自
+<code>PLL.phaseNoise('conv',{}).free</code>，於典型操作點（$f_0=20$ GHz，
+$\sigma_{\mathrm{VCO,c2c}}=30$ fs）。整個頻譜在所有偏移範圍內都是一條斜率為
+$-20$ dB/dec 的單一 $1/f^2$ 直線——沒有轉角、沒有底線——因為自由運行振盪器
+不會對自己的相位施加任何高通。後續每一頁都會加上一個轉角，把這條線彎折。</p>
+
+<div class="key">
+  <span class="callout-t">一個數值 ⇔ 一條線</span>
+  <p style="margin:.2em 0 0">沒有別的需要指定。給定 $f_0$ 與這一個數值
+  $\sigma_{\mathrm{VCO,c2c}}$，擴散率 $D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$ 就確定了，
+  隨之確定的還有 $S_{x,\mathrm{VCO}}$、$S_{\phi,\mathrm{VCO}}$ 以及 dBc/Hz 曲線 $L(f)$。這就是為什麼
+  週期間抖動是整個比較的正確「貨幣」：它是自由運行 VCO 雜訊的最小描述。</p>
+</div>
+
+<h2>4 · 位準隨 $\sigma_{\mathrm{VCO,c2c}}$ 縮放，斜率則不變</h2>
+
+<p>由於 $S_{\phi,\mathrm{VCO}}\propto\sigma_{\mathrm{VCO,c2c}}^2$，把週期間
+抖動加倍會使整條相位雜訊曲線抬升 $20\log_{10}2\approx6\text{ dB}$——在每一個
+偏移上都是均勻地抬升。第二張圖把三組 $\sigma_{\mathrm{VCO,c2c}}$ 值（15、30、60 fs）的
+自由運行曲線疊在一起，每一組都是用不同的 <code>sigmaC2C</code> 重新執行引擎所得。
+這些線彼此平行：$\sigma_{\mathrm{VCO,c2c}}$ 每加倍一次，曲線就抬升 6 dB，而
+$-20\text{ dB/dec}$ 斜率則完全保持不變。</p>
+
+<div id="pnVsC2C" class="chart"></div>
+<p class="figcap"><b>圖 2 — 位準隨 $\sigma_{\mathrm{VCO,c2c}}$ 平移，斜率不變。</b>
+自由運行 $L(f)$ 取自 <code>PLL.phaseNoise('conv',{sigmaC2C:v}).free</code>，對應
+$\sigma_{\mathrm{VCO,c2c}}\in\{15,30,60\}$ fs。$\sigma_{\mathrm{VCO,c2c}}$ 每加倍一次，
+曲線抬升 $20\log_{10}2\approx6$ dB；三條都維持為斜率 $-20$ dB/dec 的直線。位準是
+$\sigma_{\mathrm{VCO,c2c}}$ 唯一控制的東西。</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>量</th><th>表示式</th><th>對 $\sigma_{\mathrm{VCO,c2c}}$ 的依賴</th></tr></thead>
+<tbody>
+<tr><td>單一週期抖動</td><td>$\sigma_T=\sigma_{\mathrm{VCO,c2c}}/\sqrt2$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}$</td></tr>
+<tr><td>擴散率</td><td>$D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}^2$</td></tr>
+<tr><td>時序抖動 PSD</td><td>$S_{x,\mathrm{VCO}}(f)=D/(2\pi f)^2$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}^2$</td></tr>
+<tr><td>相位雜訊 PSD</td><td>$S_{\phi,\mathrm{VCO}}(f)=(2\pi f_0)^2 D/(2\pi f)^2$</td><td>$\propto\sigma_{\mathrm{VCO,c2c}}^2$</td></tr>
+<tr><td>$L(f)$ 位準平移</td><td>$L(f)=10\log_{10}(S_{\phi,\mathrm{VCO}}/2)$</td><td>$+20\log_{10}$（比值）dB <span class="tag mid">斜率固定</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>5 · 接下來往哪走</h2>
+
+<p>剛推導出的這條自由運行曲線在低偏移處發散——其積分後的總變異數為
+無限大。沒有任何真實的 PLL 輸出長這樣，因為每一個迴路都在盯著一個乾淨的參考，並把
+緩慢的漂移拉回來。在數學上，迴路會把 $S_{\phi,\mathrm{VCO}}$ 乘上一個
+<strong>高通</strong> $|H_{\mathrm{hp}}(f)|^2$，它會在某個有效轉角 $f_c$ 以下
+<em>截斷</em>那條 $1/f^2$ 曲線，留下有限的積分抖動</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+
+<p>那一個積分是整個網站的脊樑，也是第 3 頁的主題。每一種架構唯一改變的，
+就是轉角 $f_c$ <em>位在何處</em>——迴路頻寬（loop bandwidth）、重置率，或是注入鎖定範圍
+（injection lock range）——而絕不會改變我們在這裡用一個數值建構出來的底層 $1/f^2$ 曲線。</p>
+
+<div class="note">
+  <span class="callout-t">前往第 3 頁</span>
+  <p style="margin:.2em 0 0">傳統 PLL 把那個轉角設在它的迴路頻寬（loop bandwidth），
+  $f_c=f_{\mathrm{BW}}$，得到主公式
+  $\sigma_{\mathrm{PLL,VCO,arch}}=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}}$，其中
+  $K_{\mathrm{arch}}=\tfrac{1}{\sqrt{16\pi}}\sqrt{f_0/f_{c,\mathrm{arch}}}$。第 3 頁將推導
+  那個在 $f_{\mathrm{BW}}=2$ MHz 處把今天這條直線彎折的高通。</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---- Figure 1: free-running VCO phase noise, canonical point ----
+  var pn = PLL.phaseNoise('conv', {});            // default sigmaC2C = 30 fs
+  var f = pn.f, free = pn.free;
+
+  // reference -20 dB/dec slope anchored on the engine line (two-decade segment)
+  function dbcAt(fq){
+    // pick nearest engine sample for the anchor level
+    var best = 0, bd = Infinity;
+    for (var i=0;i<f.length;i++){ var d=Math.abs(Math.log10(f[i])-Math.log10(fq)); if(d<bd){bd=d;best=i;} }
+    return free[best];
+  }
+  var fA = 1e4, fB = 1e7;                          // slope guide span
+  var yA = dbcAt(fA);
+  var slopeGuide = {
+    x:[fA, fB], y:[yA, yA - 20*Math.log10(fB/fA)],
+    mode:'lines', name:'-20 dB/dec',
+    line:{color:PLLCharts.DIM, width:1.4, dash:'dash'}, hoverinfo:'skip'
+  };
+  var freeTrace = {
+    x:f, y:free, mode:'lines', name:'free-running VCO',
+    line:{color:C.conv, width:2.4},
+    hovertemplate:'%{x:.2s} Hz<br>%{y:.1f} dBc/Hz<extra></extra>'
+  };
+  PLLCharts.plot('freePN', [freeTrace, slopeGuide], {
+    title:'Free-running VCO phase noise  L(f)  —  f0 = 20 GHz, σ_c2c = 30 fs',
+    legendH:true,
+    x:{type:'log', title:'Offset frequency  f  (Hz)'},
+    y:{title:'L(f)  (dBc/Hz)'},
+    annotations:[ PLLCharts.ann(3e5, 0.62, 'slope −20 dB/dec  (1/f²)', PLLCharts.DIM) ]
+  });
+
+  // ---- Figure 2: overlay of free-running line vs σ_c2c ----
+  var vals = [15e-15, 30e-15, 60e-15];
+  var tints = [C.mdll, C.conv, C.injpll];         // distinct architecture palette tints
+  var traces2 = vals.map(function(v, i){
+    var p = PLL.phaseNoise('conv', {sigmaC2C: v});
+    return {
+      x:p.f, y:p.free, mode:'lines',
+      name: Math.round(v*1e15) + ' fs',
+      line:{color:tints[i], width:2.2},
+      hovertemplate: Math.round(v*1e15)+' fs<br>%{x:.2s} Hz<br>%{y:.1f} dBc/Hz<extra></extra>'
+    };
+  });
+  PLLCharts.plot('pnVsC2C', traces2, {
+    title:'Free-running L(f) vs σ_VCO,c2c  —  +6 dB per doubling, slope unchanged',
+    legendH:true,
+    x:{type:'log', title:'Offset frequency  f  (Hz)'},
+    y:{title:'L(f)  (dBc/Hz)'},
+    annotations:[ PLLCharts.ann(2e6, 0.30, 'every ×2 in σ_c2c → +6 dB', PLLCharts.DIM) ]
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="類比前饋 PLL：在不付出穩定度代價的情況下，延伸有效的 VCO 雜訊抑制轉角。">
+<link rel="icon" href="favicon.svg">
+<title>AFPLL / 前饋 PLL 深入解析 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="05" data-lang="zh">
+
+<!-- CONTENT -->
+<div class="crumb">第 5 頁 · 七種架構之第 3 種 · 類比前饋</div>
+<h1>AFPLL — 類比前饋 PLL</h1>
+<p class="subtitle">類比前饋路徑會注入一個正比於所偵測相位誤差的修正量，<em>直接位於 VCO 控制節點之前</em>，
+在較高偏移處增加迴路增益，卻不必付出閉迴路穩定度的代價。有效的 VCO 抑制轉角向外移動至
+$(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$ — 這是一種真實、雖然幅度不大的<strong>直接</strong> VCO 雜訊
+降低。</p>
+
+<div class="key">
+  <span class="callout-t">AFPLL 在主軸上的位置</span>
+  <p style="margin:.2em 0 0">每一種架構都對 VCO 相位施加一個高通，具有有效轉角
+  $f_{c,\mathrm{arch}}$，輸出的 VCO jitter 則遵循主公式</p>
+  $$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+  <p style="margin:.4em 0 0">AFPLL 保留常數 $\tfrac{1}{\sqrt{16\pi}}\approx0.141$ 以及
+  $\sqrt{f_0/f_c}$ 定律 — 它只移動轉角，從 $f_{\mathrm{BW}}$ 移到
+  $(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$。</p>
+</div>
+
+<h2>前饋機制：延伸轉角，而非抬高迴路</h2>
+<p>傳統 PLL 將其 VCO 高通轉角設在迴路頻寬 $f_{\mathrm{BW}}$，而該頻寬有上限 — 受限於穩定度（在取樣式
+電荷泵迴路中，要有足夠的相位裕度需要 $f_{\mathrm{BW}}\lesssim f_{\mathrm{ref}}/20$）以及輸入雜訊（較寬
+的迴路會引入更多 PFD/CP/參考雜訊）。因此傳統迴路被卡在</p>
+$$ f_{c,\mathrm{conv}} = f_{\mathrm{BW}},\qquad
+   K_{\mathrm{conv}} = 0.141\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}. $$
+
+<p>AFPLL 透過加入第二條<em>前饋</em>修正路徑來突破這個限制。相位偵測器的輸出不僅由慢速迴路濾波器
+積分；它的一份經縮放、寬頻的副本還會<strong>直接加總到 VCO 控制電壓上</strong>，位於積分濾波器之前。由於
+這條路徑不會繞過積分極點，它能在<em>高於</em> $f_{\mathrm{BW}}$ 的偏移處提供額外的迴路增益，而不會將開迴路相位
+朝不穩定方向旋轉。在前饋修正因子 $A_{\mathrm{ff}}$ 之下，有效的 VCO 抑制轉角延伸至</p>
+$$ \boxed{\,f_{c,\mathrm{afpll}} = (1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}\,}. $$
+
+<p>VCO 轉移函數仍是一階高通 $H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$，
+只是其轉角被 $1+A_{\mathrm{ff}}$ 倍向外推。代入主積分式
+$\sigma_{\mathrm{PLL,VCO}}^2 = D/(8\pi f_c)$ 可得</p>
+$$ K_{\mathrm{afpll}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}}
+   = \frac{K_{\mathrm{conv}}}{\sqrt{1+A_{\mathrm{ff}}}}. $$
+
+<div class="note">
+  <span class="callout-t">標準工作點</span>
+  <p style="margin:.2em 0 0">在 $f_0=20\ \mathrm{GHz}$、$f_{\mathrm{ref}}=1\ \mathrm{GHz}$、$N=20$、
+  $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 並使用預設值 $A_{\mathrm{ff}}=3$ 時：轉角從
+  $2\ \mathrm{MHz}$ 向外移到 $(1{+}3)\times2 = 8\ \mathrm{MHz}$，因此</p>
+  $$ K_{\mathrm{afpll}} = 0.141\sqrt{\frac{20\,\mathrm{GHz}}{4\times 2\,\mathrm{MHz}}}
+     = \frac{14.1}{\sqrt{4}} \approx 7.05, $$
+  <p style="margin:.4em 0 0">正好是 $K_{\mathrm{conv}}\approx14.1$ 的<strong>一半</strong>。
+  $\sqrt{\cdot}$ 正是為何 $A_{\mathrm{ff}}=3$ 只買到 2 倍而非 4 倍：VCO jitter 隨
+  $f_c^{-1/2}$ 變化，所以轉角每加倍只在 RMS 上換得 $\sqrt 2$。</p>
+</div>
+
+<h2>隨著轉角向外移動，帶內 VCO 雜訊下降</h2>
+<p>下方的圖在標準工作點疊放了 AFPLL 與傳統的輸出相位雜訊曲線，兩者皆取自引擎。兩條自由運行的
+VCO 頻譜是相同的 $1/f^2$ 斜坡；不同之處在於迴路停止抑制 VCO 的轉角。AFPLL 的轉角位於
+$8\ \mathrm{MHz}$，而傳統為 $2\ \mathrm{MHz}$，因此在兩者之間這一個十倍頻程內，AFPLL 維持在受抑制的
+地板上，而傳統迴路早已把控制權交還給裸 VCO。VCO 貢獻下方的積分面積 — 即 RMS VCO jitter — 縮小了
+$\sqrt{1+A_{\mathrm{ff}}}$ 倍。</p>
+
+<div id="afpllPN" class="chart"></div>
+<p class="figcap">輸出相位雜訊，AFPLL 對比傳統，取自 <code>PLL.phaseNoise('afpll',{})</code>
+與 <code>PLL.phaseNoise('conv',{})</code> 於標準工作點。自由運行的 VCO（$1/f^2$）
+以虛線表示。AFPLL 的 VCO 轉角從 $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 推到
+$(1{+}A_{\mathrm{ff}})f_{\mathrm{BW}}=8\ \mathrm{MHz}$（點狀標記），在中間這一個十倍頻程內降低帶內 VCO 雜訊。</p>
+
+<p>請注意地板上可見的第二項效益：因為前饋修正同時也將相位偵測器的誤差向前驅動，AFPLL 也能
+<strong>消除參考 / PFD 雜訊</strong> — 帶內地板被前饋增益除掉。因此當設計屬於<em>參考雜訊或 PD 雜訊主導</em>，
+而你想在不引發不穩定的情況下把頻寬向外推時，AFPLL 表現最佳。</p>
+
+<h2><span class="eqbadge">$A_{\mathrm{ff}}$</span> 能帶你走多遠？</h2>
+<p>由於 $K_{\mathrm{afpll}}=K_{\mathrm{conv}}/\sqrt{1+A_{\mathrm{ff}}}$，前饋增益的回報斜率
+遞減。下方的掃描是由 <code>PLL.kArch('afpll',{Aff:v})</code> 逐點計算；傳統基準（$A_{\mathrm{ff}}=0$）與
+標準預設值（$A_{\mathrm{ff}}=3$）皆已標出。</p>
+
+<div id="afpllK" class="chart"></div>
+<p class="figcap">$K_{\mathrm{afpll}}$ 對前饋因子 $A_{\mathrm{ff}}$，取自
+<code>PLL.kArch('afpll',{Aff:v})</code>。在 $A_{\mathrm{ff}}=0$ 時與
+$K_{\mathrm{conv}}\approx14.1$ 重合；在標準預設值 $A_{\mathrm{ff}}=3$ 時達到
+$\approx7.05$，為傳統的一半。$1/\sqrt{1+A_{\mathrm{ff}}}$ 的形狀表示每多一單位的前饋增益
+所換得的效益逐漸減少。</p>
+
+<h4>AFPLL 在六者之中落於何處</h4>
+<p>在相同固定頻寬下並列比較（僅考慮 VCO 雜訊），AFPLL 比傳統與 SSPLL 基準向下邁進了真實但幅度不大的
+一步，並位於更積極的轉角移動者之上。下方的 $K$ 值來自 <code>PLL.jitterRatioTable({})</code>；AFPLL 已標示突顯。</p>
+
+<div id="afpllBar" class="chart short"></div>
+<p class="figcap">七種架構在標準工作點的 $K_{\mathrm{arch}}=\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$，
+取自 <code>PLL.jitterRatioTable({})</code>。AFPLL（突顯）將傳統基準減半；FPEC 把轉角推得更遠，
+而 MDLL（重置）與注入鎖定 PLL（鎖定範圍轉角）則以完全不同的機制運作。</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>架構</th><th>VCO 轉角</th><th>$K_{\mathrm{arch}}$</th><th>相對於 conv</th><th>抑制機制</th></tr></thead>
+<tbody>
+<tr><td><span class="chip c-conv"></span>傳統</td><td>$f_{\mathrm{BW}}$</td><td>$14.1$</td><td>$1.00$</td><td>迴路回授至 $f_{\mathrm{BW}}$</td></tr>
+<tr><td><span class="chip c-sspll"></span>SSPLL</td><td>$f_{\mathrm{BW}}$（相同）</td><td>$14.1$</td><td>$1.00$</td><td>僅作用於輸入端 — 在固定 BW 下不改變 VCO 轉移</td></tr>
+<tr><td><span class="chip c-afpll"></span><strong>AFPLL</strong></td><td>$(1{+}A_{\mathrm{ff}})f_{\mathrm{BW}}$</td><td><strong>$7.1$</strong></td><td><strong>$0.50$</strong></td><td>前饋延伸 VCO 轉角；可消除參考/PFD 雜訊</td></tr>
+<tr><td><span class="chip c-fpec"></span>快速相位誤差修正</td><td>$(1{+}\beta)f_{\mathrm{BW}}$</td><td>$6.3$</td><td>$0.45$</td><td>切換式/快速修正瞬態地拓寬 BW</td></tr>
+<tr><td><span class="chip c-mdll"></span>MDLL</td><td>$\approx f_{\mathrm{ref}}$</td><td>$2.24$</td><td>$0.16$</td><td>硬重置每 $N$ 個週期截斷隨機漫步 (random walk)</td></tr>
+<tr><td><span class="chip c-injpll"></span>注入鎖定 PLL</td><td>$\approx f_L$</td><td>$3.99$</td><td>$0.28$</td><td>注入牽引抑制 VCO 相位直到 $f_L$</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>代價：前饋路徑匹配</h2>
+<p>AFPLL 的修正只會和傳遞它的類比路徑一樣好。前饋增益與延遲必須<strong>匹配</strong> VCO 控制節點所
+預期的值；任何失配 — 增益誤差、群延遲，或前饋放大器有限的頻寬 — 都會限制抵消效果並侵蝕有效的
+$A_{\mathrm{ff}}$。在前饋路徑完全失配或受頻寬限制的極限下，$A_{\mathrm{ff}}\to 0$，AFPLL 便退化回
+$f_{\mathrm{BW}}$ 處的傳統轉角。其代價是增加的類比複雜度（第二條精密加總路徑），以及一個前饋放大器，
+其本身的頻寬與雜訊都必須超越你想達到的轉角。</p>
+
+<div class="warnbox">
+  <span class="callout-t">對比 — AFPLL 與其他轉角移動者</span>
+  <ul style="margin:.3em 0 0">
+    <li><strong>對比 SSPLL：</strong>SSPLL <em>僅作用於輸入端</em> — 在固定頻寬下它不會
+    觸及 VCO 轉移（$K_{\mathrm{sspll}}=K_{\mathrm{conv}}\approx14.1$）；它降低
+    輸入折算的 PD/CP 雜訊，使迴路稍後得以拓寬。AFPLL 則直接作用於 VCO
+    轉角。</li>
+    <li><strong>對比 FPEC（下一頁）：</strong>FPEC 透過<em>切換式 / 快速修正動態</em>（一個瞬態、時變的迴路）
+    來拓寬有效頻寬，在 $\beta=4$ 時達到 $(1{+}\beta)f_{\mathrm{BW}}$ — 更陡的 $K\approx6.3$ — 代價是
+    一個修正瞬態與切換假象，而非 AFPLL 的靜態類比匹配。</li>
+    <li><strong>對比注入鎖定（第 8 頁）：</strong>注入完全捨棄了迴路頻寬轉角，
+    透過直接的振盪器牽引以振盪器<em>鎖定範圍 (lock range)</em> $f_L\gg f_{\mathrm{BW}}$ 取而代之 — 這是一種
+    不同的物理機制（Adler 動力學），而非類比前饋
+    加總。</li>
+  </ul>
+</div>
+
+<h2>AFPLL 最終卡片</h2>
+<div class="key">
+  <span class="callout-t">AFPLL 的五個答案（SPEC §11）</span>
+  <ol style="margin:.3em 0 0">
+    <li><strong>固定 BW 下的 $K$：</strong>
+      $K_{\mathrm{afpll}} = 0.141\sqrt{\dfrac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}}\approx 7.1$
+      於標準工作點（$A_{\mathrm{ff}}=3$）— 為 $K_{\mathrm{conv}}$ 的一半。</li>
+    <li><strong>最佳 BW 下的 $F$：</strong>
+      $F_{\mathrm{afpll}} = \sqrt{2}\,\big(AB/(1+A_{\mathrm{ff}})\big)^{1/4}$ — VCO 係數
+      $A$ 被 $1+A_{\mathrm{ff}}$ 除掉。</li>
+    <li><strong>直接降低 VCO 還是僅作用於輸入？</strong> <span class="tag mid">部分直接 + 輸入</span>
+      — 它延伸 VCO 抑制轉角（直接），<em>並且</em>能消除參考/PFD 雜訊（輸入）。</li>
+    <li><strong>主要代價：</strong> <span class="tag bad">前饋路徑匹配</span> — 增益/延遲
+      失配限制抵消效果；增加的類比複雜度；前饋放大器頻寬。</li>
+    <li><strong>最佳情境：</strong> <span class="tag good">參考 / PD 雜訊主導</span>
+      的設計，當你想在不引發不穩定的情況下把頻寬向外推時。</li>
+  </ol>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body. */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---- Chart (a): output phase noise, AFPLL vs Conventional ----
+  var pnA = PLL.phaseNoise('afpll', {});
+  var pnC = PLL.phaseNoise('conv', {});
+  var fBW   = PLL.defaults.fBW;                  // 2 MHz
+  var fcAf  = PLL.fcArch('afpll', {});           // (1+Aff)*fBW = 8 MHz
+
+  var tracesPN = [
+    { x: pnC.f, y: pnC.free, name: 'Free-running VCO ($1/f^2$)', mode: 'lines',
+      line: { color: C.conv, width: 1.4, dash: 'dash' }, opacity: 0.6 },
+    { x: pnC.f, y: pnC.L, name: 'Conventional output', mode: 'lines',
+      line: { color: C.conv, width: 2.4 } },
+    { x: pnA.f, y: pnA.L, name: 'AFPLL output', mode: 'lines',
+      line: { color: C.afpll, width: 2.6 } }
+  ];
+  PLLCharts.plot('afpllPN', tracesPN, {
+    x: { type: 'log', title: 'offset frequency $f$ [Hz]' },
+    y: { title: '$\\mathcal{L}(f)$ [dBc/Hz]' },
+    legendH: true,
+    shapes: [ PLLCharts.vline(fBW, C.conv, 'dot'), PLLCharts.vline(fcAf, C.afpll, 'dot') ],
+    annotations: [
+      PLLCharts.ann(fBW, 0.06, 'conv corner 2 MHz', C.conv),
+      PLLCharts.ann(fcAf, 0.16, 'AFPLL corner 8 MHz', C.afpll)
+    ]
+  });
+
+  // ---- Chart (b): K_afpll vs A_ff sweep ----
+  var aff = [], kArr = [];
+  for (var v = 0; v <= 8.0001; v += 0.25) { aff.push(v); kArr.push(PLL.kArch('afpll', { Aff: v })); }
+  var kConv = PLL.kArch('conv', {});
+  var kDef  = PLL.kArch('afpll', {});            // Aff = 3 default
+
+  var tracesK = [
+    { x: aff, y: kArr, name: '$K_{\\mathrm{afpll}}(A_{\\mathrm{ff}})$', mode: 'lines',
+      line: { color: C.afpll, width: 2.8 } },
+    { x: [0], y: [kConv], name: 'conv ($A_{\\mathrm{ff}}{=}0$): 14.1', mode: 'markers',
+      marker: { color: C.conv, size: 11, symbol: 'circle' } },
+    { x: [3], y: [kDef], name: 'default $A_{\\mathrm{ff}}{=}3$: 7.05', mode: 'markers',
+      marker: { color: C.afpll, size: 13, symbol: 'diamond',
+                line: { color: '#fff', width: 1 } } }
+  ];
+  PLLCharts.plot('afpllK', tracesK, {
+    x: { title: 'feedforward factor $A_{\\mathrm{ff}}$' },
+    y: { title: '$K_{\\mathrm{afpll}}=\\sigma_{\\mathrm{PLL,VCO}}/\\sigma_{\\mathrm{VCO,c2c}}$', range: [0, 15] },
+    legendH: true,
+    shapes: [ PLLCharts.vline(3, C.afpll, 'dot') ]
+  });
+
+  // ---- Chart (c): K for all six, AFPLL highlighted ----
+  var tbl = PLL.jitterRatioTable({});
+  var labels = tbl.map(function(r){ return PLL.LABELS[r.arch]; });
+  var kvals  = tbl.map(function(r){ return r.K; });
+  var colors = tbl.map(function(r){ return C[r.arch]; });
+  var widths = tbl.map(function(r){ return r.arch === 'afpll' ? 3 : 0; });
+  var ktext  = tbl.map(function(r){ return r.K.toFixed(2); });
+
+  var tracesBar = [{
+    type: 'bar', x: labels, y: kvals, text: ktext, textposition: 'outside',
+    textfont: { color: PLLCharts.INK, size: 12 },
+    marker: { color: colors, line: { color: '#fff', width: widths } },
+    hovertemplate: '%{x}<br>K = %{y:.2f}<extra></extra>'
+  }];
+  PLLCharts.plot('afpllBar', tracesBar, {
+    x: { title: '' },
+    y: { title: '$K_{\\mathrm{arch}}$ (lower = better)', range: [0, 16] },
+    showlegend: false
+  });
+})();
+</script>
+</body>
+</html>

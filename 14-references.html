@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="References and further reading for the seven-PLL-architecture comparison: the core architecture papers, foundational phase-noise / injection-locking theory, and supporting works.">
+<link rel="icon" href="favicon.svg">
+<title>References &amp; Further Reading | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="14">
+
+<div class="crumb">Page 14 · sources</div>
+<h1>References &amp; Further Reading</h1>
+<p class="subtitle">Every architecture and every equation on this site traces to a source. The two papers
+this study is built around are linked to their PDFs; the rest are standard IEEE references given in full
+so you can look them up on IEEE Xplore.</p>
+
+<h2>The seven architectures</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Architecture</th><th>Representative paper</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><span class="chip c-conv"></span>Conventional PLL</td><td>F. M. Gardner, “Charge-pump phase-lock loops,” <em>IEEE Trans. Commun.</em>, vol. 28, no. 11, pp. 1849–1858, Nov. 1980.</td></tr>
+<tr><td>2</td><td><span class="chip c-sspll"></span>SSPLL</td><td>X. Gao, E. A. M. Klumperink, M. Bohsali, and B. Nauta, “A low noise sub-sampling PLL in which divider noise is eliminated and PD/CP noise is not multiplied by $N^2$,” <em>IEEE J. Solid-State Circuits</em>, vol. 44, no. 12, pp. 3253–3263, Dec. 2009.</td></tr>
+<tr><td>3</td><td><span class="chip c-afpll"></span>AFPLL / feedforward</td><td>S. Pamarti, L. Jansson, and I. Galton, “A wideband 2.4-GHz delta-sigma fractional-N PLL with 1-Mb/s in-loop modulation,” <em>IEEE J. Solid-State Circuits</em>, vol. 39, no. 1, pp. 49–61, Jan. 2004. <span class="eqbadge">(representative feedforward-cancellation work)</span></td></tr>
+<tr><td>4</td><td><span class="chip c-fpec"></span>Fast Phase-Error Correction / switched-loop filter</td><td>C.-F. Liang and P.-Y. Wang, “A wideband fractional-N ring PLL using a near-ground pre-distorted switched-capacitor loop filter,” <em>ISSCC Dig. Tech. Papers</em>, pp. 190–191, Feb. 2015. <span class="eqbadge">(representative switched-loop-filter work)</span></td></tr>
+<tr><td>5</td><td><span class="chip c-mdll"></span>MDLL</td><td>R. Farjad-Rad <em>et al.</em>, “A low-power multiplying DLL for low-jitter multigigahertz clock generation in highly integrated digital chips,” <em>IEEE J. Solid-State Circuits</em>, vol. 37, no. 12, pp. 1804–1812, Dec. 2002.</td></tr>
+<tr><td>6</td><td><span class="chip c-injpll"></span>Injection-Locked PLL</td><td><b>J. Lee and H. Wang, “Study of subharmonically injection-locked PLLs,” <em>IEEE J. Solid-State Circuits</em>, vol. 44, no. 5, pp. 1539–1553, May 2009.</b> <a href="https://cc.ee.ntu.edu.tw/~jrilee/publications/Subharmonic_PLL_J.pdf" target="_blank" rel="noopener">[PDF]</a></td></tr>
+<tr><td>7</td><td><span class="chip c-firfn"></span>FIR Fractional-N PLL</td><td><b>L. Kong and B. Razavi, “A 2.4-GHz RF fractional-N synthesizer with BW = 0.25 f_REF,” <em>IEEE J. Solid-State Circuits</em>, vol. 53, no. 6, pp. 1707–1718, June 2018.</b> <a href="https://www.seas.ucla.edu/brweb/papers/Journals/LK_BR_18.pdf" target="_blank" rel="noopener">[PDF]</a></td></tr>
+</tbody></table></div>
+<p>AFPLL and FPEC denote <em>families</em> of technique (analog feedforward / DAC-or-DTC cancellation, and
+fast / switched-loop-filter correction) rather than one canonical paper; the entries above are
+representative examples. MDLL also draws on S. Ye, L. Jansson, and I. Galton, “A multiple-crystal interface
+PLL with VCO realignment to reduce phase noise,” <em>IEEE JSSC</em> 37(12):1795–1803, 2002, and
+B. Helal <em>et al.</em>, “A low jitter 1.6-GHz multiplying DLL …,” <em>Symp. VLSI Circuits</em>, 2007.</p>
+
+<h2>Foundational theory</h2>
+<ul>
+<li>R. Adler, “A study of locking phenomena in oscillators,” <em>Proc. IEEE</em>, vol. 61, no. 10, pp. 1380–1385, Oct. 1973. <span class="eqbadge">(the Adler equation, Page 8)</span></li>
+<li>B. Razavi, “A study of injection locking and pulling in oscillators,” <em>IEEE J. Solid-State Circuits</em>, vol. 39, no. 9, pp. 1415–1424, Sep. 2004. <span class="eqbadge">(lock range, Eqs. 6–8)</span></li>
+<li>K. Kurokawa, “Noise in synchronized oscillators,” <em>IEEE Trans. Microw. Theory Tech.</em>, vol. MTT-16, pp. 234–240, Apr. 1968.</li>
+<li>D. B. Leeson, “A simple model of feedback oscillator noise spectrum,” <em>Proc. IEEE</em>, vol. 54, no. 2, pp. 329–330, Feb. 1966. <span class="eqbadge">($1/f^2$ VCO line, Page 2)</span></li>
+<li>K. Kundert, “Predicting the phase noise and jitter of PLL-based frequency synthesizers,” designers-guide.org. <span class="eqbadge">(jitter ↔ phase-noise integration, Pages 1–3)</span></li>
+<li>J. F. Kaiser, “Nonrecursive digital filter design using the $I_0$-sinh window function,” <em>Proc. IEEE ISCAS</em>, 1974. <span class="eqbadge">(35-tap Kaiser–Bessel FIR, Page 9)</span></li>
+</ul>
+
+<h2>Related &amp; supporting works</h2>
+<ul>
+<li>L. Kong and B. Razavi, “A 2.4-GHz 4-mW integer-N inductorless RF synthesizer,” <em>IEEE J. Solid-State Circuits</em>, vol. 51, no. 3, pp. 626–635, Mar. 2016. <span class="eqbadge">(the XOR-PD + MSSF wide-BW integer-N base for the FIR design)</span></li>
+<li>L. Kong and B. Razavi, “A 2.4-GHz 6.4-mW fractional-N inductorless RF synthesizer,” <em>IEEE J. Solid-State Circuits</em>, vol. 52, no. 8, pp. 2117–2127, Aug. 2017.</li>
+<li>D.-W. Jee, Y. Suh, B. Kim, H.-J. Park, and J.-Y. Sim, “A FIR-embedded phase-interpolator-based noise filtering for wide-bandwidth fractional-N PLL,” <em>IEEE J. Solid-State Circuits</em>, vol. 48, no. 11, pp. 2795–2804, Nov. 2013.</li>
+<li>A. Swaminathan, K. J. Wang, and I. Galton, “A wide-bandwidth 2.4-GHz ISM-band fractional-N PLL with adaptive phase-noise cancellation,” <em>IEEE J. Solid-State Circuits</em>, vol. 42, no. 12, pp. 2639–2650, Dec. 2007.</li>
+<li>J. Lee and M. Liu, “A 20-Gb/s burst-mode clock and data recovery circuit using injection-locking technique,” <em>IEEE J. Solid-State Circuits</em>, vol. 43, no. 3, pp. 619–630, Mar. 2008.</li>
+<li>A. Mirzaei <em>et al.</em>, “The quadrature LC oscillator: A complete portrait based on injection locking,” <em>IEEE J. Solid-State Circuits</em>, vol. 42, no. 9, pp. 1916–1932, Sep. 2007.</li>
+</ul>
+
+<div class="note">
+  <span class="callout-t">How this site uses them</span>
+  Pages 1–3 build the jitter ↔ phase-noise framework (Leeson, Kundert). Pages 4–7 + the FIR deep dive each
+  ground one architecture in a representative paper. Page 8 derives the injection-locked PLL directly from
+  Lee &amp; Wang 2009 (with Adler / Razavi for the locking theory). The FIR fractional-N deep dive follows
+  Kong &amp; Razavi 2018. All numeric constants in the engine are calibrated to the measured values reported
+  in those two papers — see the <a href="13-appendix.html">appendix</a>.
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+</body>
+</html>

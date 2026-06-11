@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="七種 PLL 比較的完整公式表、六張最終解答卡，以及驅動所有圖表的即時模擬引擎原始碼。">
+<link rel="icon" href="favicon.svg">
+<title>程式碼與公式附錄 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="13" data-lang="zh">
+
+<div class="crumb">第 13 頁 · 每一條方程式與即時引擎</div>
+<h1>程式碼與公式附錄</h1>
+<p class="subtitle">把驅動本站每一張圖表的所有數學與模擬引擎集中在一處。下方的程式碼區塊是透過
+<code>Function.prototype.toString()</code> 從<em>執行中</em>的函式渲染而成——所以你讀到的正是實際執行的內容。</p>
+
+<h2>A. 符號</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>符號</th><th>意義</th><th>符號</th><th>意義</th></tr></thead>
+<tbody>
+<tr><td>$f_0,\,T_{\mathrm{vco}}$</td><td>VCO 頻率 / 週期</td><td>$\omega_L,\,f_L$</td><td>注入鎖定範圍 (lock range)</td></tr>
+<tr><td>$f_{\mathrm{ref}},\,N$</td><td>參考頻率、比值 $f_0/N$</td><td>$\omega_{\mathrm{inj}}$</td><td>注入雜訊整形轉角 $=\omega_L\cos\theta_0$</td></tr>
+<tr><td>$f_{\mathrm{BW}}$</td><td>PLL 迴路頻寬 (loop bandwidth)</td><td>$\alpha_{\mathrm{inj}},a_{\mathrm{inj}}$</td><td>每脈衝注入強度</td></tr>
+<tr><td>$\sigma_{\mathrm{VCO,c2c}}$</td><td>自由運行 VCO 週期對週期 jitter</td><td>$I_{\mathrm{inj}},I_{\mathrm{osc}},Q$</td><td>注入/振盪電流、諧振腔品質因數</td></tr>
+<tr><td>$\sigma_T=\sigma_{\mathrm{c2c}}/\sqrt2$</td><td>每週期 jitter</td><td>$\Delta\omega$</td><td>自由運行與諧波的偏移量</td></tr>
+<tr><td>$K_{\mathrm{arch}}$</td><td>$\sigma_{\mathrm{PLL,VCO}}/\sigma_{\mathrm{VCO,c2c}}$</td><td>$\sigma_{\mathrm{inj}}$</td><td>注入源 jitter</td></tr>
+</tbody></table></div>
+
+<h2>B. 公式表</h2>
+<h3>B.1 自由運行 VCO（第 1–2 頁）</h3>
+$$ \sigma_{\mathrm{VCO,c2c}}=\sqrt2\,\sigma_T,\qquad D=\sigma_T^2 f_0=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0,$$
+$$ S_{x,\mathrm{VCO}}(f)=\frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f)=(2\pi f_0)^2 S_{x,\mathrm{VCO}}(f)=\frac{(2\pi f_0)^2 D}{(2\pi f)^2}\ (1/f^2). $$
+
+<h3>B.2 VCO jitter 主公式（第 3 頁——核心脊柱）</h3>
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty\Big|\tfrac{jf/f_c}{1+jf/f_c}\Big|^2 S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2 f_0}{16\pi f_c},$$
+$$ \boxed{\ \sigma_{\mathrm{PLL,VCO,arch}}=K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},\quad
+   K_{\mathrm{arch}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}\ }$$
+
+<h3>B.3 各架構的轉角 $f_{c,\mathrm{arch}}$</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>arch</th><th>$f_{c,\mathrm{arch}}$</th><th>$K_{\mathrm{arch}}$（標準值）</th></tr></thead>
+<tbody>
+<tr><td>傳統型</td><td>$f_{\mathrm{BW}}$</td><td>$0.141\sqrt{f_0/f_{\mathrm{BW}}}=14.1$</td></tr>
+<tr><td>SSPLL</td><td>$f_{\mathrm{BW}}$</td><td>$=14.1$（VCO 傳遞函數不變）</td></tr>
+<tr><td>AFPLL</td><td>$(1+A_{\mathrm{ff}})f_{\mathrm{BW}}$</td><td>$7.1$</td></tr>
+<tr><td>FPEC</td><td>$(1+\beta)f_{\mathrm{BW}}$</td><td>$6.3$</td></tr>
+<tr><td>MDLL</td><td>$\approx f_{\mathrm{ref}}$</td><td>$\tfrac12\sqrt{N\,r_{\mathrm{mux}}}=2.24$</td></tr>
+<tr><td>注入鎖定 PLL</td><td>$\approx f_L$</td><td>$0.141\sqrt{f_0/f_L}=4.0$</td></tr>
+<tr><td>FIR 分數-N PLL</td><td>$\approx f_{\mathrm{REF}}/4$</td><td>$0.141\sqrt{f_0/(f_{\mathrm{REF}}/4)}=1.26$</td></tr>
+</tbody></table></div>
+<p class="figcap" style="text-align:left">FIR 注意：$K_{\mathrm{firfn}}=1.26$ 用的是標準 $f_{\mathrm{REF}}=1$ GHz（$f_{\mathrm{REF}}/4=250$ MHz）。在論文原生的 2.4-GHz / 22.6-MHz 工作點下 $K\approx2.9$——它隨 $f_{\mathrm{REF}}$ 而變。</p>
+
+<h3>B.4 MDLL 重置與注入 AR(1)（第 7–8 頁）</h3>
+$$ \sigma_{\mathrm{mdll}}\approx\sqrt{\tfrac{N+1}{2}}\,\sigma_T\approx\tfrac{\sqrt N}{2}\sigma_{\mathrm{c2c}},\qquad
+   \sigma_{\mathrm{PLL,VCO,inj}}^2\approx\frac{N\sigma_T^2}{a_{\mathrm{inj}}(2-a_{\mathrm{inj}})},\quad
+   f_L\approx\frac{a_{\mathrm{inj}}}{2\pi}f_{\mathrm{ref}}. $$
+
+<h3>B.5 注入鎖定 (injection locking)——Adler 與鎖定範圍 (lock range)（第 8 頁）</h3>
+$$ \frac{d\theta}{dt}=\Delta\omega-\omega_L\sin\theta+n_\phi(t),\qquad |\Delta\omega|&lt;\omega_L\ (\text{lock}),$$
+$$ \omega_L=\frac{\omega_0}{2Q}\frac{I_{\mathrm{inj}}/(N I_{\mathrm{osc}})}{\sqrt{1-(I_{\mathrm{inj}}/(N I_{\mathrm{osc}}))^2}}\ \text{(Eq.7)},\qquad
+   H_{\mathrm{VCO,inj}}(s)\approx\frac{s}{s+\omega_{\mathrm{inj}}},\ \omega_{\mathrm{inj}}=\omega_L\cos\theta_0. $$
+$$ x_{k+1}=x_k+\eta_k-\alpha_{\mathrm{inj}}\sin(2\pi x_k/T_{\mathrm{vco}}),\quad \eta_k\sim\mathcal N(0,N\sigma_T^2)\ \text{(Eq.A4)}. $$
+
+<h3>B.6 合併殘餘量與偽鎖定 (pseudo-locking)</h3>
+$$ H_{\mathrm{res,injPLL}}(s)\approx\frac{1}{1+L(s)}\cdot\frac{s}{s+\omega_{\mathrm{inj}}},\qquad
+   T_{\mathrm{cyc}}\approx\frac{2C_p\,\Delta V_{\mathrm{ctrl}}}{I_{\mathrm{eff}}},\ \Delta V_{\mathrm{ctrl}}=\frac{2f_L}{K_{\mathrm{VCO}}}\ \text{(Eq.9)}. $$
+
+<h3>B.7 最佳頻寬（第 11 頁）</h3>
+$$ \sigma_{\mathrm{total}}^2=\frac{A}{f_{\mathrm{BW}}}+Bf_{\mathrm{BW}}+\sigma_{\mathrm{floor}}^2,\quad
+   f_{\mathrm{BW,opt}}=\sqrt{A/B},\quad \sigma_{\mathrm{total,min}}=\sqrt2\,(AB)^{1/4},$$
+$$ \sigma_{\mathrm{total,min,injPLL}}=F_{\mathrm{injPLL}}(\sigma_{\mathrm{c2c}},\sigma_{\mathrm{in}},\sigma_{\mathrm{inj}},f_{\mathrm{out}},f_{\mathrm{ref}},N,\omega_{\mathrm{inj}},\Delta\omega). $$
+
+<h2>C. 六張最終解答卡</h2>
+<div id="cards"></div>
+
+<h2>D. 即時模擬引擎（<code>js/pll-core.js</code>）</h2>
+<p>由執行中的函式渲染而成。完整原始碼檔案：<code>js/pll-core.js</code>（引擎）、
+<code>js/charts.js</code>（Plotly 主題）、<code>js/nav.js</code>、<code>js/katex-setup.js</code>。</p>
+<div id="code"></div>
+
+<h2>E. 重現指標數字</h2>
+<pre><code>// node — paste with js/pll-core.js in the same folder
+const PLL = require('./js/pll-core.js');
+PLL.jitterRatioTable({}).forEach(r =&gt;
+  console.log(r.arch, 'K=' + r.K.toFixed(2), 'rel=' + r.rel.toFixed(3)));
+// conv 14.10 · sspll 14.10 · afpll 7.05 · fpec 6.31 · mdll 2.24 · injpll 3.99
+PLL.ARCHS.forEach(a =&gt; { const o = PLL.optimumBW(a, {});
+  console.log(a, (o.sigmaTotalMin*1e15).toFixed(0) + ' fs @ ' + (o.fBWopt/1e6).toFixed(1) + ' MHz'); });
+</code></pre>
+
+<div class="paper" style="margin-top:1.6em">
+  <span class="callout-t">來源</span>
+  Jri Lee and Huaide Wang, “Study of Subharmonically Injection-Locked PLLs,” <em>IEEE J. Solid-State
+  Circuits</em>, 44(5):1539–1553, May 2009.
+  <a href="https://cc.ee.ntu.edu.tw/~jrilee/publications/Subharmonic_PLL_J.pdf" target="_blank" rel="noopener">PDF</a>.
+  引擎已校準至論文量測的鎖定範圍（≈25 MHz）與偽鎖定音調間距（≈1.8 MHz）。
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+(function () {
+  // C — final-answer cards
+  var CARDS = [
+    ['conv', '傳統型 PLL', 'K = 0.141·√(f0/f_BW) = 14.1',
+      'F = √2·(AB)^¼ ~ (σ_VCO·σ_in)^½', '兩者皆無（基準）',
+      '在高 f0 時 VCO 雜訊主導；頻寬受穩定性與輸入雜訊限制',
+      '低 f0 / 中等 N，無單一雜訊源主導'],
+    ['sspll', 'SSPLL', 'K = 0.141·√(f0/f_BW) = 14.1（固定頻寬下與 conv 相同）',
+      'F = √2·(AB/G_ss)^¼', '僅輸入端——讓最佳頻寬得以提高',
+      '取樣/混疊與參考突波；需要脈衝產生器/SSPD',
+      'PD/CP 雜訊主導、ring-VCO PLL、中等 N'],
+    ['afpll', 'AFPLL / 前饋', 'K = 0.141·√(f0/((1+A_ff)f_BW)) = 7.1',
+      'F = √2·(AB/(1+A_ff))^¼', '部分直接 + 輸入',
+      '前饋增益/延遲匹配；類比複雜度',
+      '參考/PD 雜訊主導；不失穩地推高頻寬'],
+    ['fpec', '快速相位誤差校正', 'K = 0.141·√(f0/((1+β)f_BW)) = 6.3',
+      'F = √2·(AB/(1+β))^¼', '部分直接',
+      '校正暫態；切換式迴路濾波器產生的瑕疵',
+      '快速安定 + 低 jitter；分數突波清除'],
+    ['mdll', 'MDLL', 'K = ½·√(N·r_mux) = 2.24',
+      'F = √((√N/2·σ_c2c)² + σ_ref² + σ_mux²)', '直接（重置）、√N 底限 + DJ',
+      'mux 失配、邊緣替換突波、重置時序 DJ',
+      'ring-VCO 時脈倍頻、低至中等 N、乾淨的週期性邊緣'],
+    ['injpll', '注入鎖定 PLL', 'K_inj = 0.141·√(f0/f_L) = 4.0,  f_L = (a_inj/2π)·f_ref',
+      'F_injPLL(σ_c2c, σ_in, σ_inj, f_out, f_ref, N, ω_inj, Δω)——無法化簡為 K·σ_c2c',
+      '直接（注入牽引）、最高至 f_L',
+      '鎖定範圍、PVT、偽鎖定、注入突波、注入源雜訊',
+      'VCO 雜訊主導的高頻 LC 時脈 + 乾淨的次速率參考、小 Δω、CDR'],
+    ['firfn', 'FIR 分數-N PLL', 'K = 0.141·√(f0/(f_ref/4)) = 1.26（七種裡最低）',
+      'F = √(A/f_BW + (B/G_FIR)·f_BW + (σ_ΔΣ·10^(−Rej/20))²)，最小值約在 f_BW ≈ f_ref/7',
+      '直接——以 FIR 濾掉 ΔΣ 雜訊來啟用最寬的 BW',
+      'FIR 延遲線功耗、XOR 非單調性／折疊、分數突波、電阻散佈',
+      '分數-N RF 合成、環形 VCO，受 ΔΣ 雜訊（而非參考）限制；乾淨的全數位解法']
+  ];
+  var html = '';
+  CARDS.forEach(function (c) {
+    html += '<div class="key" style="margin:1em 0"><span class="callout-t">' +
+      '<span class="chip c-' + c[0] + '"></span>' + c[1] + '</span>' +
+      '<table style="font-size:13.5px;margin-top:.3em"><tbody>' +
+      '<tr><td style="width:170px;color:var(--ink-dim)">固定頻寬 K</td><td><code>' + c[2] + '</code></td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">最佳頻寬 F</td><td><code>' + c[3] + '</code></td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">VCO 縮減類型</td><td>' + c[4] + '</td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">主要代價</td><td>' + c[5] + '</td></tr>' +
+      '<tr><td style="color:var(--ink-dim)">最適用於</td><td>' + c[6] + '</td></tr>' +
+      '</tbody></table></div>';
+  });
+  document.getElementById('cards').innerHTML = html;
+
+  // D — render live engine source via toString()
+  var FNS = ['defaults', 'D_vco', 'fcArch', 'kArch', 'lockRange', 'fL', 'aInj',
+    'phaseNoise', 'adlerSim', 'rwInjectionSim', 'jitterVsStrength',
+    'totalJitterCurve', 'optimumBW', 'spurModel'];
+  var out = '';
+  FNS.forEach(function (name) {
+    var v = PLL[name];
+    var src = (name === 'defaults') ? ('var defaults = ' + JSON.stringify(v, null, 2) + ';')
+      : (typeof v === 'function') ? v.toString() : String(v);
+    out += '<h3 style="margin-top:1.4em">PLL.' + name + '</h3><pre><code></code></pre>';
+    // fill after insertion to keep auto-escaping
+    setTimeout(function () {}, 0);
+  });
+  document.getElementById('code').innerHTML = out;
+  var pres = document.querySelectorAll('#code pre code');
+  FNS.forEach(function (name, i) {
+    var v = PLL[name];
+    var src = (name === 'defaults') ? ('var defaults = ' + JSON.stringify(v, null, 2) + ';')
+      : (typeof v === 'function') ? v.toString() : String(v);
+    pres[i].textContent = src;     // textContent auto-escapes < > &
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Deriving the master VCO-jitter formula sigma_PLL,VCO = K*sigma_c2c for the conventional charge-pump PLL.">
+<link rel="icon" href="favicon.svg">
+<title>Conventional PLL Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="03">
+
+<div class="crumb">Page 3 · the spine · charge-pump PLL → the master jitter formula</div>
+<h1>Conventional PLL: deriving the master formula</h1>
+<p class="subtitle">The charge-pump PLL is the baseline every other architecture is measured against.
+Here we show <em>where</em> its feedback loop suppresses VCO phase noise (a high-pass), integrate the
+free-running random walk through that high-pass, and arrive at the single number that runs the whole
+site: $K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}$, which evaluates to <strong>14.1</strong> at the
+canonical $20\text{-GHz}$ operating point.</p>
+
+<div class="note">
+  <span class="callout-t">Operating point used on this page</span>
+  <p style="margin:.2em 0 0">$f_0 = 20\ \mathrm{GHz}$, $f_{\mathrm{ref}} = 1\ \mathrm{GHz}$,
+  $N = f_0/f_{\mathrm{ref}} = 20$, $f_{\mathrm{BW}} = 2\ \mathrm{MHz}$. Free-running VCO noise is fixed by
+  the single number $\sigma_{\mathrm{VCO,c2c}}$ (Page 2).</p>
+</div>
+
+<h2>1. Two transfer functions: VCO sees high-pass, everything else sees low-pass</h2>
+<p>A charge-pump PLL closes a loop around the VCO: the divide-by-$N$, the PFD, the charge pump, and the
+loop filter form an open-loop gain $L(s)$ with a dominant integrator. Each phase-noise source enters the
+loop at a different node, so the loop presents each one a different transfer to the output.</p>
+
+<p>The VCO injects its phase <em>inside</em> the loop. The loop senses any slow VCO phase error through the
+divider and corrects it — but only as fast as the loop can react. The closed-loop VCO transfer is therefore
+a <strong>high-pass</strong>:</p>
+
+$$ H_{\mathrm{VCO}}(s) = \frac{1}{1+L(s)} \approx \frac{s}{s+\omega_{\mathrm{BW}}},
+   \qquad \omega_{\mathrm{BW}} = 2\pi f_{\mathrm{BW}}. $$
+
+<p>Slow VCO wander (below $f_{\mathrm{BW}}$) is tracked out; fast VCO noise (above $f_{\mathrm{BW}}$) passes
+straight to the output unattenuated. By contrast the reference, PFD, charge pump, and divider all enter at
+the loop input and are multiplied up by $N$ in phase. Their transfer is the complementary
+<strong>low-pass</strong>:</p>
+
+$$ H_{\mathrm{in}}(s) = N\cdot\frac{L(s)}{1+L(s)}
+   \approx N\cdot\frac{\omega_{\mathrm{BW}}}{s+\omega_{\mathrm{BW}}}. $$
+
+<div class="key">
+  <span class="callout-t">The bandwidth is a single knob pulling two ways</span>
+  <p style="margin:.2em 0 0">$H_{\mathrm{VCO}}$ and $H_{\mathrm{in}}$ share the same corner
+  $f_{\mathrm{BW}}$ and are complementary ($H_{\mathrm{VCO}}+H_{\mathrm{in}}/N = 1$). Widening
+  $f_{\mathrm{BW}}$ suppresses <em>more</em> VCO noise but admits <em>more</em> reference/PFD/CP noise.
+  Every architecture downstream is a trick to break that coupling.</p>
+</div>
+
+<div id="convPN" class="chart"></div>
+<p class="figcap">Output phase noise $\mathcal{L}(f)$ of the conventional loop (engine: <code>PLL.phaseNoise('conv',{})</code>)
+versus the free-running VCO profile, log–log. Below the $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ corner the high-pass
+truncates the VCO's $1/f^2$ trajectory down to the suppressed in-band floor; above it the output rejoins the
+free-running $-20\ \mathrm{dB/dec}$ line. The dotted marker is the loop-bandwidth corner.</p>
+
+<h2>2. Integrating the random walk through the high-pass</h2>
+<p>From Page 2, the free-running VCO is a Wiener process whose one-sided timing-jitter PSD is set entirely by
+the diffusion rate $D$:</p>
+
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0,
+   \qquad S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2}. $$
+
+<p>The loop applies the first-order high-pass $H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$ with corner
+$f_c$. The residual output VCO-jitter variance is the integral of the shaped spectrum:</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+
+<p>The $1/f^2$ growth of $S_{x,\mathrm{VCO}}$ at low $f$ is exactly cancelled by the $|H_{\mathrm{hp}}|^2\propto f^2$
+roll-off, so the integral converges and is dominated by the decade around $f_c$. Taking the square root gives
+the master formula — the spine of the entire comparison.</p>
+
+<div class="key">
+  <span class="callout-t">Master formula (memorize)</span>
+  $$ \boxed{\;\sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\dfrac{f_0}{f_{c,\mathrm{arch}}}}\;} $$
+  <p style="margin:.4em 0 0">with $c_{\mathrm{arch}}=1/\sqrt{16\pi}\approx 0.141$ for every first-order-high-pass
+  architecture. <strong>The architecture changes the effective corner $f_{c,\mathrm{arch}}$, not the
+  $\sqrt{f_0/f_c}$ scaling.</strong></p>
+</div>
+
+<p>For the conventional loop the high-pass corner <em>is</em> the loop bandwidth, $f_{c,\mathrm{conv}}=f_{\mathrm{BW}}$.
+Plugging in the canonical numbers:</p>
+
+$$ K_{\mathrm{conv}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}
+   = 0.141\sqrt{\frac{20\times10^9}{2\times10^6}} = 0.141\sqrt{10^4} = \mathbf{14.1}. $$
+
+<p>So a free-running VCO with, say, $\sigma_{\mathrm{VCO,c2c}}=1$ unit of cycle-to-cycle jitter emerges with
+$14.1$ units of accumulated RMS jitter once wrapped in a $2\text{-MHz}$ conventional loop. This $K_{\mathrm{conv}}$
+is the $1.00$ reference column of the fixed-bandwidth comparison table; every other architecture's $K$ is quoted
+relative to it.</p>
+
+<h2>3. Why $K$ is large at high frequency — and why you can't just open the loop</h2>
+<p>The master formula carries a blunt warning for high-frequency design. $K_{\mathrm{conv}}\propto\sqrt{f_0}$, so
+migrating a clean clock to an $N\times$ higher output frequency at the <em>same</em> bandwidth grows the
+VCO-noise contribution by $\sqrt N$. The obvious fix — restore the contribution by also raising
+$f_{\mathrm{BW}}$ by $\times N$ — is exactly the move the conventional loop cannot fully make. This is the
+high-frequency problem (paper intro, Eq. 4) that motivates every other architecture on this site.</p>
+
+<div id="kVsBW" class="chart"></div>
+<p class="figcap">$K_{\mathrm{conv}}$ versus loop bandwidth (engine: <code>PLL.kArch('conv',{fBW:v})</code> swept,
+semilog-$x$). $K\propto f_{\mathrm{BW}}^{-1/2}$, so lowering $K$ means widening the corner. The canonical
+$f_{\mathrm{BW}}=2\ \mathrm{MHz}$ point sits at $K=14.1$; the shaded region beyond the stability cap
+$f_{\mathrm{BW}}\le f_{\mathrm{ref}}/20 = 50\ \mathrm{MHz}$ is where a conventional loop cannot safely go.</p>
+
+<div class="warnbox">
+  <span class="callout-t">The bandwidth is capped — three independent ceilings</span>
+  <p style="margin:.2em 0 0">You would like to keep pushing $f_{\mathrm{BW}}$ right to drive $K$ down, but the
+  conventional loop hits hard limits:</p>
+  <ul style="margin:.3em 0 0">
+    <li><strong>Stability / discrete-time sampling.</strong> The PFD updates only once per reference cycle, so
+    the loop bandwidth must stay well below the reference: $f_{\mathrm{BW}}\lesssim f_{\mathrm{ref}}/20$. At
+    $f_{\mathrm{ref}}=1\ \mathrm{GHz}$ that is $50\ \mathrm{MHz}$ — far short of the bandwidth $K=1$ would demand.</li>
+    <li><strong>Input noise floods in.</strong> $H_{\mathrm{in}}$ is the complementary low-pass, so every hertz
+    of extra bandwidth admits more reference / PFD / charge-pump noise, multiplied up by $N$. Past the optimum
+    bandwidth the total jitter rises again (Page 11).</li>
+    <li><strong>Reference spurs.</strong> A wider loop passes more reference-edge content to the output.</li>
+  </ul>
+</div>
+
+<div class="note">
+  <span class="callout-t">The one sentence to remember</span>
+  <p style="margin:.2em 0 0"><strong>Lowering $K$ means widening the effective VCO-suppression corner $f_c$.</strong>
+  The conventional loop can only widen $f_c$ by raising $f_{\mathrm{BW}}$, and $f_{\mathrm{BW}}$ is capped by
+  stability and input noise. Every other architecture is a way to widen $f_c$ <em>without</em> paying that
+  bandwidth tax — feedforward and fast correction multiply the corner ($\times(1{+}A_{\mathrm{ff}})$,
+  $\times(1{+}\beta)$), MDLL replaces it with the reset rate $\approx f_{\mathrm{ref}}$, and injection locking
+  replaces it with the lock range $f_L\gg f_{\mathrm{BW}}$.</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+
+  // ---- (a) convPN: output phase noise vs free-running VCO, log-log ----
+  var pn = PLL.phaseNoise('conv', {});
+  var convTraces = [
+    {
+      x: pn.f, y: pn.free, mode: 'lines', name: 'free-running VCO',
+      line: { color: PLLCharts.DIM, width: 1.6, dash: 'dot' }
+    },
+    {
+      x: pn.f, y: pn.L, mode: 'lines', name: 'conventional PLL output',
+      line: { color: C.conv, width: 2.4 }
+    }
+  ];
+  PLLCharts.plot('convPN', convTraces, {
+    x: { type: 'log', title: 'offset frequency  f  [Hz]' },
+    y: { title: 'L(f)  [dBc/Hz]' },
+    legendH: true,
+    shapes: [PLLCharts.vline(2e6, '#9fb0c0')],
+    annotations: [PLLCharts.ann(2e6, 0.06, 'f_BW = 2 MHz', '#9fb0c0')]
+  });
+
+  // ---- (b) kVsBW: K_conv vs loop bandwidth, semilog-x ----
+  var fbw = [], kv = [], np = 90, lo = 1e5, hi = 2e8;
+  for (var i = 0; i < np; i++) {
+    var v = lo * Math.pow(hi / lo, i / (np - 1));
+    fbw.push(v);
+    kv.push(PLL.kArch('conv', { fBW: v }));
+  }
+  var fCap = PLL.defaults.fref / 20;            // stability cap f_ref/20 = 50 MHz
+  var kAtPoint = PLL.kArch('conv', {});          // 14.1 at canonical fBW
+  var kTraces = [
+    {
+      x: fbw, y: kv, mode: 'lines', name: 'K_conv = 0.141·√(f0/f_BW)',
+      line: { color: C.conv, width: 2.4 }
+    },
+    {
+      x: [2e6], y: [kAtPoint], mode: 'markers', name: 'canonical: f_BW = 2 MHz, K = 14.1',
+      marker: { color: C.conv, size: 9, line: { color: '#e6edf3', width: 1 } }
+    }
+  ];
+  PLLCharts.plot('kVsBW', kTraces, {
+    x: { type: 'log', title: 'loop bandwidth  f_BW  [Hz]' },
+    y: { title: 'K_conv  =  σ_PLL,VCO / σ_VCO,c2c' },
+    legendH: true,
+    shapes: [
+      { type: 'rect', xref: 'x', yref: 'paper', x0: fCap, x1: hi, y0: 0, y1: 1,
+        fillcolor: 'rgba(255,126,182,.06)', line: { width: 0 } },
+      PLLCharts.vline(fCap, '#ff7eb6'),
+      PLLCharts.vline(2e6, '#9fb0c0')
+    ],
+    annotations: [
+      PLLCharts.ann(fCap, 0.9, 'stability cap  f_ref/20 = 50 MHz', '#ff7eb6'),
+      PLLCharts.ann(2e6, 0.5, 'K = 14.1', '#9fb0c0')
+    ]
+  });
+})();
+</script>
+</body>
+</html>

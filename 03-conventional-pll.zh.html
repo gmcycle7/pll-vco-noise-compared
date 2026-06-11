@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="推導傳統電荷泵 PLL 的主公式 sigma_PLL,VCO = K*sigma_c2c，描述 VCO 抖動的核心關係。">
+<link rel="icon" href="favicon.svg">
+<title>傳統 PLL 推導 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="03" data-lang="zh">
+
+<div class="crumb">第 3 頁 · 主軸 · 電荷泵 PLL → 主抖動公式</div>
+<h1>傳統 PLL：推導主公式</h1>
+<p class="subtitle">電荷泵 PLL 是所有其他架構衡量的基準。
+這裡我們展示其回授迴路<em>在何處</em>抑制 VCO 相位雜訊 phase noise（一個高通），將
+自由運行的隨機漫步 random walk 透過該高通積分，並得到貫穿整個
+網站的那個關鍵數字：$K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}$，在
+標準的 $20\text{-GHz}$ 工作點上其值為 <strong>14.1</strong>。</p>
+
+<div class="note">
+  <span class="callout-t">本頁所採用的工作點</span>
+  <p style="margin:.2em 0 0">$f_0 = 20\ \mathrm{GHz}$，$f_{\mathrm{ref}} = 1\ \mathrm{GHz}$，
+  $N = f_0/f_{\mathrm{ref}} = 20$，$f_{\mathrm{BW}} = 2\ \mathrm{MHz}$。自由運行的 VCO 雜訊由
+  單一數字 $\sigma_{\mathrm{VCO,c2c}}$（第 2 頁）所決定。</p>
+</div>
+
+<h2>1. 兩個轉移函數：VCO 看到高通，其他一切看到低通</h2>
+<p>電荷泵 PLL 在 VCO 周圍閉合一個迴路：除以 $N$ 的分頻器、PFD、電荷泵與
+迴路濾波器構成一個具有主導積分器的開迴路增益 $L(s)$。每個相位雜訊源在
+迴路的不同節點進入，因此迴路對每一個都呈現出不同的至輸出端轉移函數。</p>
+
+<p>VCO 將其相位注入迴路<em>內部</em>。迴路透過分頻器感測任何緩慢的 VCO 相位誤差並
+加以修正——但只能以迴路所能反應的速度。因此閉迴路的 VCO 轉移函數是一個
+<strong>高通</strong>：</p>
+
+$$ H_{\mathrm{VCO}}(s) = \frac{1}{1+L(s)} \approx \frac{s}{s+\omega_{\mathrm{BW}}},
+   \qquad \omega_{\mathrm{BW}} = 2\pi f_{\mathrm{BW}}. $$
+
+<p>緩慢的 VCO 漂移（低於 $f_{\mathrm{BW}}$）會被追蹤消除；快速的 VCO 雜訊（高於 $f_{\mathrm{BW}}$）則
+未經衰減直接通過至輸出端。相對地，參考、PFD、電荷泵與分頻器全都在
+迴路輸入端進入，並在相位上被 $N$ 倍放大。它們的轉移函數是互補的
+<strong>低通</strong>：</p>
+
+$$ H_{\mathrm{in}}(s) = N\cdot\frac{L(s)}{1+L(s)}
+   \approx N\cdot\frac{\omega_{\mathrm{BW}}}{s+\omega_{\mathrm{BW}}}. $$
+
+<div class="key">
+  <span class="callout-t">頻寬是一個拉向兩端的單一旋鈕</span>
+  <p style="margin:.2em 0 0">$H_{\mathrm{VCO}}$ 與 $H_{\mathrm{in}}$ 共用同一個轉折頻率
+  $f_{\mathrm{BW}}$ 且互補（$H_{\mathrm{VCO}}+H_{\mathrm{in}}/N = 1$）。加寬
+  $f_{\mathrm{BW}}$ 會抑制<em>更多</em> VCO 雜訊，但也引入<em>更多</em>參考／PFD／CP 雜訊。
+  下游的每一種架構都是為了打破這個耦合而設計的技巧。</p>
+</div>
+
+<div id="convPN" class="chart"></div>
+<p class="figcap">傳統迴路的輸出相位雜訊 $\mathcal{L}(f)$（引擎：<code>PLL.phaseNoise('conv',{})</code>）
+與自由運行 VCO 輪廓的對比，log–log 座標。在 $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 轉折頻率以下，高通
+將 VCO 的 $1/f^2$ 軌跡截斷至被抑制的帶內地板；在其之上輸出重新回到
+自由運行的 $-20\ \mathrm{dB/dec}$ 線。虛線標記為迴路頻寬 loop bandwidth 轉折點。</p>
+
+<h2>2. 將隨機漫步透過高通積分</h2>
+<p>從第 2 頁可知，自由運行的 VCO 是一個維納過程（Wiener process），其單邊時序抖動 PSD 完全由
+擴散率 $D$ 所決定：</p>
+
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0,
+   \qquad S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2}. $$
+
+<p>迴路施加一階高通 $H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$，其轉折頻率為
+$f_c$。殘餘的輸出 VCO 抖動變異數是經整形頻譜的積分：</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+
+<p>$S_{x,\mathrm{VCO}}$ 在低 $f$ 處的 $1/f^2$ 增長恰好被 $|H_{\mathrm{hp}}|^2\propto f^2$
+的滾降所抵消，因此積分收斂，且主要由 $f_c$ 附近的那個十倍頻程所主導。取平方根即可得到
+主公式——整個比較的主軸。</p>
+
+<div class="key">
+  <span class="callout-t">主公式（請牢記）</span>
+  $$ \boxed{\;\sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\dfrac{f_0}{f_{c,\mathrm{arch}}}}\;} $$
+  <p style="margin:.4em 0 0">對於每一種一階高通架構，$c_{\mathrm{arch}}=1/\sqrt{16\pi}\approx 0.141$。
+  <strong>架構改變的是有效轉折頻率 $f_{c,\mathrm{arch}}$，而非
+  $\sqrt{f_0/f_c}$ 的縮放關係。</strong></p>
+</div>
+
+<p>對於傳統迴路，高通的轉折頻率<em>就是</em>迴路頻寬，$f_{c,\mathrm{conv}}=f_{\mathrm{BW}}$。
+代入標準數值：</p>
+
+$$ K_{\mathrm{conv}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}
+   = 0.141\sqrt{\frac{20\times10^9}{2\times10^6}} = 0.141\sqrt{10^4} = \mathbf{14.1}. $$
+
+<p>所以一個自由運行的 VCO，假設其週期間抖動 $\sigma_{\mathrm{VCO,c2c}}=1$ 單位，一旦被包入一個
+$2\text{-MHz}$ 的傳統迴路中，便會以 $14.1$ 單位的累積 RMS 抖動呈現。這個 $K_{\mathrm{conv}}$
+就是固定頻寬比較表中作為 $1.00$ 基準的那一欄；其他每一種架構的 $K$ 都是相對於它而報出的。</p>
+
+<h2>3. 為何 $K$ 在高頻時很大——以及為何你不能就這樣打開迴路</h2>
+<p>主公式對高頻設計帶來一個直白的警告。$K_{\mathrm{conv}}\propto\sqrt{f_0}$，所以
+在<em>相同</em>頻寬下將一個乾淨的時脈遷移到 $N\times$ 更高的輸出頻率，會使
+VCO 雜訊貢獻增長 $\sqrt N$。顯而易見的修正方法——藉由同時將
+$f_{\mathrm{BW}}$ 提高 $\times N$ 來恢復該貢獻——正是傳統迴路無法完全做到的動作。這就是
+高頻問題（論文導論，Eq. 4），它促成了本網站上的其他每一種架構。</p>
+
+<div id="kVsBW" class="chart"></div>
+<p class="figcap">$K_{\mathrm{conv}}$ 對迴路頻寬的關係（引擎：<code>PLL.kArch('conv',{fBW:v})</code> 掃描，
+semilog-$x$）。$K\propto f_{\mathrm{BW}}^{-1/2}$，所以降低 $K$ 意味著加寬轉折頻率。標準的
+$f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 點位於 $K=14.1$；穩定性上限
+$f_{\mathrm{BW}}\le f_{\mathrm{ref}}/20 = 50\ \mathrm{MHz}$ 之外的陰影區域，即傳統迴路無法安全進入的範圍。</p>
+
+<div class="warnbox">
+  <span class="callout-t">頻寬有上限——三個獨立的天花板</span>
+  <p style="margin:.2em 0 0">你會想要持續將 $f_{\mathrm{BW}}$ 往右推以壓低 $K$，但是
+  傳統迴路會撞上硬限制：</p>
+  <ul style="margin:.3em 0 0">
+    <li><strong>穩定性／離散時間取樣。</strong>PFD 每個參考週期只更新一次，所以
+    迴路頻寬必須遠低於參考：$f_{\mathrm{BW}}\lesssim f_{\mathrm{ref}}/20$。在
+    $f_{\mathrm{ref}}=1\ \mathrm{GHz}$ 時即為 $50\ \mathrm{MHz}$——遠不及 $K=1$ 所要求的頻寬。</li>
+    <li><strong>輸入雜訊湧入。</strong>$H_{\mathrm{in}}$ 是互補的低通，所以每多一赫茲
+    的額外頻寬都會引入更多參考／PFD／電荷泵雜訊，並被 $N$ 倍放大。超過最佳
+    頻寬之後，總抖動 jitter 會再次上升（第 11 頁）。</li>
+    <li><strong>參考雜散。</strong>更寬的迴路會將更多參考邊緣內容傳遞至輸出端。</li>
+  </ul>
+</div>
+
+<div class="note">
+  <span class="callout-t">要記住的一句話</span>
+  <p style="margin:.2em 0 0"><strong>降低 $K$ 意味著加寬有效的 VCO 抑制轉折頻率 $f_c$。</strong>
+  傳統迴路只能藉由提高 $f_{\mathrm{BW}}$ 來加寬 $f_c$，而 $f_{\mathrm{BW}}$ 受
+  穩定性與輸入雜訊的限制。其他每一種架構都是一種<em>不必</em>付出該
+  頻寬代價就能加寬 $f_c$ 的方法——前饋與快速修正會將轉折頻率倍增（$\times(1{+}A_{\mathrm{ff}})$、
+  $\times(1{+}\beta)$），MDLL 以重置速率 $\approx f_{\mathrm{ref}}$ 取而代之，而注入鎖定 injection locking
+  則以鎖定範圍 lock range $f_L\gg f_{\mathrm{BW}}$ 取而代之。</p>
+</div>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+
+  // ---- (a) convPN: output phase noise vs free-running VCO, log-log ----
+  var pn = PLL.phaseNoise('conv', {});
+  var convTraces = [
+    {
+      x: pn.f, y: pn.free, mode: 'lines', name: 'free-running VCO',
+      line: { color: PLLCharts.DIM, width: 1.6, dash: 'dot' }
+    },
+    {
+      x: pn.f, y: pn.L, mode: 'lines', name: 'conventional PLL output',
+      line: { color: C.conv, width: 2.4 }
+    }
+  ];
+  PLLCharts.plot('convPN', convTraces, {
+    x: { type: 'log', title: 'offset frequency  f  [Hz]' },
+    y: { title: 'L(f)  [dBc/Hz]' },
+    legendH: true,
+    shapes: [PLLCharts.vline(2e6, '#9fb0c0')],
+    annotations: [PLLCharts.ann(2e6, 0.06, 'f_BW = 2 MHz', '#9fb0c0')]
+  });
+
+  // ---- (b) kVsBW: K_conv vs loop bandwidth, semilog-x ----
+  var fbw = [], kv = [], np = 90, lo = 1e5, hi = 2e8;
+  for (var i = 0; i < np; i++) {
+    var v = lo * Math.pow(hi / lo, i / (np - 1));
+    fbw.push(v);
+    kv.push(PLL.kArch('conv', { fBW: v }));
+  }
+  var fCap = PLL.defaults.fref / 20;            // stability cap f_ref/20 = 50 MHz
+  var kAtPoint = PLL.kArch('conv', {});          // 14.1 at canonical fBW
+  var kTraces = [
+    {
+      x: fbw, y: kv, mode: 'lines', name: 'K_conv = 0.141·√(f0/f_BW)',
+      line: { color: C.conv, width: 2.4 }
+    },
+    {
+      x: [2e6], y: [kAtPoint], mode: 'markers', name: 'canonical: f_BW = 2 MHz, K = 14.1',
+      marker: { color: C.conv, size: 9, line: { color: '#e6edf3', width: 1 } }
+    }
+  ];
+  PLLCharts.plot('kVsBW', kTraces, {
+    x: { type: 'log', title: 'loop bandwidth  f_BW  [Hz]' },
+    y: { title: 'K_conv  =  σ_PLL,VCO / σ_VCO,c2c' },
+    legendH: true,
+    shapes: [
+      { type: 'rect', xref: 'x', yref: 'paper', x0: fCap, x1: hi, y0: 0, y1: 1,
+        fillcolor: 'rgba(255,126,182,.06)', line: { width: 0 } },
+      PLLCharts.vline(fCap, '#ff7eb6'),
+      PLLCharts.vline(2e6, '#9fb0c0')
+    ],
+    annotations: [
+      PLLCharts.ann(fCap, 0.9, 'stability cap  f_ref/20 = 50 MHz', '#ff7eb6'),
+      PLLCharts.ann(2e6, 0.5, 'K = 14.1', '#9fb0c0')
+    ]
+  });
+})();
+</script>
+</body>
+</html>
