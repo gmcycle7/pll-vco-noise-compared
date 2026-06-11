@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="快速相位誤差校正／可切換迴路濾波器 PLL 的逐步推導：從自由運行 VCO 出發，到有效轉角 (1+β)f_BW、方框中的 K_fpec，再到最佳頻寬形式。">
+<link rel="icon" href="favicon.svg">
+<title>快速相位誤差校正／可切換迴路濾波器 PLL — 推導 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="18" data-lang="zh">
+
+<div class="crumb">推導 · 快速相位誤差校正／可切換迴路濾波器 PLL</div>
+<h1>快速相位誤差校正 PLL — 依序推導</h1>
+<p class="subtitle">純粹的數學，依序展開：從自由運行 VCO 的隨機漫步出發，
+在迴路驅動的快速校正期間，把有效高通轉角從 $f_{\mathrm{BW}}$
+推升到 $(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$，積分得到方框中的 jitter 比值 $K_{\mathrm{fpec}}$，接著
+重新引入輸入雜訊以取得最佳頻寬形式 $F_{\mathrm{fpec}}$。每一個符號與數字都是
+標準值。</p>
+
+<h2>§1 起點：自由運行 VCO</h2>
+<p>本站每一種架構都建立在同一條主幹之上。自由運行 VCO 以隨機漫步（white-FM）的方式累積相位：
+每週期的絕對週期 jitter 由週期對週期 jitter 透過下式決定</p>
+$$ \sigma_{T} = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>每個 VCO 週期所累加的變異數為 $\sigma_T^2$，因此隨機漫步的<strong>擴散率</strong>為</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>這使得單邊的時序 jitter PSD、進而相位雜訊 PSD 以 $1/f^2$ 下降：</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\,S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+<p>那條 $-20$ dB/dec 的斜線就是標準的自由運行頻譜，而其<em>整條</em>位準都由單一數字
+$\sigma_{\mathrm{VCO,c2c}}$ 所固定。這條主幹在每一頁架構上都是相同的；其詳細推導
+建立於<a href="01-jitter-definitions.html">第 1&ndash;2 頁</a>。架構唯一的
+工作，就是用某個有效轉角 $f_c$ 對這條斜線做高通 &mdash; 而這正是本頁其餘部分所要推導的。</p>
+
+<h2>§2 切換濾波器機制 &rarr; 有效轉角 $f_c$</h2>
+<p>傳統迴路只有單一固定的迴路濾波器 $R$／$C$，因此單一頻寬 $f_{\mathrm{BW}}$ 同時設定了
+校正速度與穩態雜訊。快速相位誤差校正（FPEC）／可切換迴路濾波器
+PLL 透過運行兩種有效模態，將兩者<strong>解耦</strong>。當相位誤差偵測器標記到
+大誤差時，迴路濾波器即被切換（較小的 $R$、並聯的 $C$，或一條並聯的快速充電支路），使
+有效頻寬躍升；一旦誤差被歸零，濾波器便收回成窄頻、低雜訊的
+組態。關鍵在於這是<strong>迴路驅動</strong>的：內部偵測器對量測到的
+相位誤差作出反應，並重新組態既有的回授路徑（PFD &rarr; 電荷泵 &rarr; 可切換迴路濾波器
+&rarr; VCO）。它是更快的負回授，<em>而非</em>對振盪器節點的外部注入。</p>
+
+<p>VCO 把迴路視為作用在其相位上的一階高通，轉角等於作用中的迴路
+頻寬。在校正窗口期間，作用中的頻寬為寬頻值</p>
+$$ f_{c,\mathrm{fpec}} = (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}, $$
+<p>其中 $\beta_{\mathrm{fpec}}$ 是快速支路的有效頻寬增益。VCO 相位所經歷的一階
+高通轉移函數為</p>
+$$ H_{\mathrm{hp}}(f) = \frac{j f/f_c}{1 + j f/f_c},\qquad f_c = f_{c,\mathrm{fpec}} = (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}. $$
+<p>採用本站預設值 $\beta_{\mathrm{fpec}}=4$ 時，即為 $f_c = 5\,f_{\mathrm{BW}}$。在標準
+工作點 $f_0=20\ \mathrm{GHz}$、$f_{\mathrm{ref}}=1\ \mathrm{GHz}$、$N=20$、
+$f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 下，抑制轉角從 $2\ \mathrm{MHz}$ 移到</p>
+$$ (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}} = 5 \cdot 2\ \mathrm{MHz} = 10\ \mathrm{MHz}. $$
+<p>這條定律的常數相對於傳統迴路並未改變：$f_{c,\mathrm{fpec}}$ 仍是
+一階高通轉角，因此同樣的一階高通常數 $c=1/\sqrt{16\pi}\approx 0.141$
+適用。FPEC 移動的是轉角，而非定律。</p>
+
+<h2>§3 積分得到 jitter 比值</h2>
+<p>輸出 VCO jitter 變異數，是經高通後的 VCO 時序 PSD 對所有頻偏積分的結果。代入
+&sect;2 的一階高通，</p>
+$$ \sigma_{\mathrm{PLL,VCO}}^2 = \int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   = \frac{D}{8\pi f_c} = \frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+<p>開平方根得到主形式，架構僅透過 $f_c$ 進入：</p>
+$$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},\qquad
+   K_{\mathrm{arch}} = c_{\mathrm{arch}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}},\qquad
+   c_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\approx 0.141. $$
+<p>代入 $f_{c,\mathrm{fpec}} = (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$ 即得本架構的主
+結果：</p>
+
+<div class="key">
+  <span class="callout-t">主結果 &mdash; FPEC／可切換迴路濾波器</span>
+  $$ \boxed{\;K_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}}}
+     = 0.141\sqrt{\frac{20\ \mathrm{GHz}}{5\cdot 2\ \mathrm{MHz}}} = 0.141\sqrt{\frac{20\ \mathrm{GHz}}{10\ \mathrm{MHz}}} \approx 6.31\;} $$
+  <p style="margin:.4em 0 0">即傳統值
+  $K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}\approx 14.1$ 的 $0.45\times$ &mdash; 遵循同一條 $\sqrt{f_0/f_c}$ 縮放定律，
+  而轉角由快速校正從 $2\ \mathrm{MHz}$ 推升到 $10\ \mathrm{MHz}$。</p>
+</div>
+
+<h2>§4 引入輸入雜訊：最佳頻寬形式</h2>
+<p>到目前為止只考慮 VCO 雜訊。重新引入輸入雜訊（PFD／CP／參考／除頻器）後，輸出總
+jitter 是兩項不相關的和：一項隨頻寬<em>下降</em>的 VCO 項，與一項隨頻寬
+<em>上升</em>的輸入項：</p>
+$$ \sigma_{\mathrm{total}}^2 = \sigma_{\mathrm{PLL,VCO}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{in}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{floor}}^2,
+   \qquad \sigma_{\mathrm{VCO}}^2 = \frac{A}{f_{\mathrm{BW}}},\quad \sigma_{\mathrm{in}}^2 = B\,f_{\mathrm{BW}}. $$
+<p>FPEC 的快速校正把有效的 VCO 抑制轉角拓寬了 $(1+\beta_{\mathrm{fpec}})$ 倍，這
+在係數語言中意味著 VCO 分子被降低：</p>
+$$ A \;\to\; \frac{A}{1+\beta_{\mathrm{fpec}}}. $$
+<p>這是一種<strong>部分直接 VCO 抑制</strong>的變化 &mdash; 它降低 $A$（如同 AFPLL），
+而不降低輸入端參考的係數 $B$（與 SSPLL 不同）。對一般的幾何平均
+形式 $\sigma_{\mathrm{total,min}}=\sqrt2\,(AB)^{1/4}$，在 $A\to A/(1+\beta_{\mathrm{fpec}})$ 下取最小，得到本架構的
+最佳頻寬結果：</p>
+
+<div class="note">
+  <span class="callout-t">最佳頻寬形式 &mdash; FPEC</span>
+  $$ f_{\mathrm{BW,opt}} = \sqrt{\frac{A/(1+\beta_{\mathrm{fpec}})}{B}},\qquad
+     \boxed{\;F_{\mathrm{fpec}} = \sqrt2\left(\frac{AB}{1+\beta_{\mathrm{fpec}}}\right)^{1/4}\;} $$
+  <p style="margin:.4em 0 0">亦即傳統最佳值 $\sqrt2\,(AB)^{1/4}$ 再以
+  $(1+\beta_{\mathrm{fpec}})^{1/4}$ 縮小。結構上的近親是 AFPLL（$AB/(1+A_{\mathrm{ff}})$）；在這裡
+  此因子為 $1+\beta_{\mathrm{fpec}}$。</p>
+</div>
+
+<h2>§5 結果</h2>
+<div class="key">
+  <span class="callout-t">結果</span>
+  <p style="margin:.2em 0 0">快速／切換校正暫態性地把有效的 VCO 抑制
+  轉角拓寬到 $(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$，將校正速度與穩態雜訊
+  頻寬解耦。標題數字為</p>
+  $$ K_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}}} \approx 6.31,
+     \qquad F_{\mathrm{fpec}} = \sqrt2\left(\frac{AB}{1+\beta_{\mathrm{fpec}}}\right)^{1/4}. $$
+  <p style="margin:.4em 0 0">其代價是校正暫態／切換濾波器毛刺：拓寬後再
+  收回迴路本身就是一種擾動，而切換 $R$／$C$ 會將電荷注入控制節點。
+  由於校正是迴路驅動且為暫態的，增益在誤差大且
+  頻繁之處最大（啟動、跳頻、分數-$N$ 樣式），而穩態底限仍由安靜的
+  窄頻濾波器所設定。</p>
+</div>
+
+<p>圖表在標準工作點下，將 FPEC 輸出相位雜訊疊加在傳統基準之上，
+兩者均取自引擎。較寬的校正轉角，把高通化後的 VCO $1/f^2$
+尾巴重新浮現的頻偏往外推了 $(1+\beta_{\mathrm{fpec}})=5$ 倍，從 $2\ \mathrm{MHz}$ 推到 $10\ \mathrm{MHz}$。</p>
+
+<div id="fpPN" class="chart"></div>
+<p class="figcap">於 $f_0=20\ \mathrm{GHz}$、$N=20$、$f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 下，輸出相位雜訊 <code>PLL.phaseNoise('fpec',{})</code> 對比
+<code>PLL.phaseNoise('conv',{})</code>。
+虛線標記為傳統轉角 $f_{\mathrm{BW}}=2\ \mathrm{MHz}$；點線標記為
+拓寬後的校正轉角 $(1+\beta_{\mathrm{fpec}})f_{\mathrm{BW}}=10\ \mathrm{MHz}$。灰色虛線曲線
+為自由運行 VCO 的 $1/f^2$ 參考（<code>.free</code>）。</p>
+
+<p>關於概念性與比較性的論述 &mdash; 兩模態機制、沉定暫態、
+代價帳本，以及為何 FPEC 是迴路驅動而非注入鎖定 &mdash; 請見
+<a href="06-fpec.zh.html">快速相位誤差校正深入探討</a>。所有方程式與完整模擬
+引擎都收錄於<a href="13-appendix.zh.html">附錄</a>。</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+  var p = {};                                   // canonical defaults: f0=20G, fref=1G, N=20, fBW=2M
+
+  var pnF = PLL.phaseNoise('fpec', p);
+  var pnC = PLL.phaseNoise('conv', p);
+  var fBW   = PLL.fcArch('conv', p);            // 2 MHz
+  var fcFpec = PLL.fcArch('fpec', p);           // (1+beta)*fBW = 10 MHz
+
+  PLLCharts.plot('fpPN', [
+    { x: pnC.f, y: pnC.free, mode:'lines', name:'free-running VCO',
+      line:{ color:'#5c6b7a', width:1.3, dash:'dash' } },
+    { x: pnC.f, y: pnC.L, mode:'lines', name:'Conventional',
+      line:{ color:C.conv, width:2.4 } },
+    { x: pnF.f, y: pnF.L, mode:'lines', name:'FPEC (switched filter)',
+      line:{ color:C.fpec, width:2.4 } }
+  ], {
+    x:{ type:'log', title:'offset frequency f (Hz)' },
+    y:{ title:'L(f) (dBc/Hz)' },
+    legendH:true,
+    shapes:[ PLLCharts.vline(fBW, C.conv, 'dash'), PLLCharts.vline(fcFpec, C.fpec, 'dot') ],
+    annotations:[
+      PLLCharts.ann(fBW, 0.06, 'f_BW = 2 MHz', C.conv),
+      PLLCharts.ann(fcFpec, 0.16, '(1+β)f_BW = 10 MHz', C.fpec)
+    ]
+  });
+})();
+</script>
+</body>
+</html>

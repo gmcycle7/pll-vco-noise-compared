@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Step-by-step derivation of the MDLL VCO-jitter result: a periodic hard reset truncates the random walk every N cycles, giving K_mdll = ½√(N·r_mux) = 2.24.">
+<link rel="icon" href="favicon.svg">
+<title>MDLL — Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="19">
+
+<!-- CONTENT -->
+<div class="crumb">Derivation · MDLL</div>
+<h1>MDLL — the derivation, in order</h1>
+<p class="subtitle">We start from the one free-running VCO line that every architecture shares, then
+follow the periodic-reset mechanism step by step: the mux that erases the accumulated phase error every
+$N$ cycles fixes the effective corner at the reset rate $f_{\mathrm{ref}}$, not the loop bandwidth. The
+truncated random walk gives the boxed master result $K_{\mathrm{mdll}} = \tfrac12\sqrt{N\,r_{\mathrm{mux}}}
+= 2.24$, and we close with the optimum-bandwidth form $F_{\mathrm{mdll}}$ and an engine-driven chart of
+the $\sqrt N$ growth. Canonical operating point throughout: $f_0 = 20\ \mathrm{GHz}$,
+$f_{\mathrm{ref}} = 1\ \mathrm{GHz}$, $N = 20$, $f_{\mathrm{BW}} = 2\ \mathrm{MHz}$,
+$\sigma_{\mathrm{VCO,c2c}} = 30\ \mathrm{fs}$.</p>
+
+<h2>§1 &nbsp;Start: the free-running VCO</h2>
+<p>Every page in this study begins from the same spine. A free-running VCO accumulates timing error as a
+Wiener process (white-FM / random-walk phase): the variance added per VCO cycle is $\sigma_T^2$, where
+the per-period jitter is fixed by the single cycle-to-cycle number (Pages 1&ndash;2,
+<a href="01-jitter-definitions.html">jitter definitions</a> and
+<a href="02-c2c-to-phase-noise.html">c2c &rarr; phase noise</a>):</p>
+$$ \sigma_{T} = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>The diffusion rate of the walk is therefore</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 , $$
+<p>and the one-sided timing-jitter and phase-noise PSDs of the free-running VCO are</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\, S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}, $$
+<p>the canonical $1/f^2$ slope (&minus;20 dB/dec). The entire VCO phase-noise line is fixed by the single
+number $\sigma_{\mathrm{VCO,c2c}}$; everything that follows is about what the architecture does to this
+line.</p>
+
+<h2>§2 &nbsp;The mechanism: a periodic hard reset &rarr; the corner $f_c$</h2>
+<p>An MDLL is a ring (or delay-line) oscillator running at $f_0 = N f_{\mathrm{ref}}$ whose loop is
+broken once per reference cycle by a multiplexer. For $N-1$ cycles the ring free-runs, feeding its own
+delayed edge back to its input; on the $N$th cycle the mux <em>selects a clean, reference-derived edge
+instead</em>. Because that edge carries the reference's phase &mdash; not the ring's accumulated wander
+&mdash; the ring's accumulated VCO phase error is set <em>exactly to zero</em> at that instant.</p>
+
+<div class="key">
+  <span class="callout-t">The one idea</span>
+  <p style="margin:.2em 0 0">A conventional PLL applies a <em>high-pass</em> to VCO phase: low-frequency
+  wander is attenuated but never zeroed. The MDLL applies a <em>periodic hard reset</em> &mdash; every
+  $T_{\mathrm{ref}} = N\,T_{\mathrm{vco}}$ the accumulated phase is forced to the reference phase. The
+  random walk restarts from zero $f_{\mathrm{ref}}$ times per second. So the effective corner is the
+  <strong>reset rate</strong>,</p>
+  $$ f_{c,\mathrm{mdll}} \approx f_{\mathrm{ref}} = \frac{f_0}{N}, $$
+  <p style="margin:.3em 0 0">and it is <em>independent of the loop bandwidth</em> $f_{\mathrm{BW}}$.</p>
+</div>
+
+<p>At the canonical point the reset rate $f_{\mathrm{ref}} = 1\ \mathrm{GHz}$ is $500\times$ larger than
+$f_{\mathrm{BW}} = 2\ \mathrm{MHz}$, which is precisely why the MDLL's VCO-noise corner sits at
+$\approx f_{\mathrm{ref}}$ and is utterly independent of the loop bandwidth. The DLL part of the loop
+only nudges the per-stage delay so the replaced edge lands where the free-running edge would have; it
+sets <em>nothing</em> about the noise transfer.</p>
+
+<h2>§3 &nbsp;Integrate to the jitter ratio</h2>
+<p>Between two resets the ring accumulates a free-running random walk. At $k$ cycles past the last reset
+the accumulated timing-error variance is</p>
+$$ \operatorname{Var}\big[x(k)\big] = k\,\sigma_T^2, \qquad k = 1,2,\dots,N. $$
+<p>The output edges over one reference period sample this growing variance uniformly, so the mean-square
+output jitter is the <em>average</em> of $k\,\sigma_T^2$ over $k = 1..N$ (SPEC §3.2):</p>
+$$ \sigma_{\mathrm{mdll}}^2 \;=\; \sigma_T^2\,\frac{1}{N}\sum_{k=1}^{N} k
+   \;=\; \sigma_T^2\,\frac{N+1}{2} \;\approx\; \sigma_T^2\,\frac{N}{2}. $$
+<p>Taking the root and substituting $\sigma_T = \sigma_{\mathrm{VCO,c2c}}/\sqrt2$:</p>
+$$ \sigma_{\mathrm{PLL,VCO,mdll}} \approx \sqrt{\tfrac{N+1}{2}}\;\sigma_T
+   \approx \sqrt{\tfrac{N}{2}}\;\sigma_T
+   = \frac{\sqrt N}{2}\,\sigma_{\mathrm{VCO,c2c}}. $$
+<p>Folding in mux mismatch between regular and replaced cycles by $r_{\mathrm{mux}}\!\ge\!1$ (ideal
+$r_{\mathrm{mux}}=1$, up to $\approx1.5$) multiplies the random jitter by $\sqrt{r_{\mathrm{mux}}}$,
+giving the boxed master result:</p>
+
+<div class="key">
+  <span class="callout-t">Master result — MDLL</span>
+  $$ \boxed{\;\sigma_{\mathrm{PLL,VCO,mdll}} = K_{\mathrm{mdll}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{mdll}} = \tfrac12\sqrt{N\,r_{\mathrm{mux}}} = 2.24\;} $$
+  <p style="margin:.3em 0 0">at $N = 20$ with an ideal mux ($r_{\mathrm{mux}}=1$). This is a
+  <em>discrete-reset</em> result: the constant is $\tfrac12$, not the $c_{\mathrm{arch}} =
+  1/\sqrt{16\pi}\approx0.141$ of the first-order-high-pass architectures, because the reset zeroes a
+  sawtooth of variance rather than filtering a tail.</p>
+</div>
+
+<p>Two consequences follow directly. First, the MDLL's VCO jitter <strong>grows as $\sqrt N$</strong>:
+higher $N$ means more free-running cycles between resets, so the walk wanders further before it is
+truncated. Second, it is set by the reset rate $f_{\mathrm{ref}} = f_0/N$, <strong>not by the loop
+bandwidth</strong> &mdash; $f_{\mathrm{BW}}$ does not appear anywhere in the derivation. At the canonical
+point $K_{\mathrm{mdll}} = 2.24$ against $K_{\mathrm{conv}} = 0.141\sqrt{f_0/f_{\mathrm{BW}}} = 14.1$, so
+the MDLL's output VCO jitter is $0.16\times$ the conventional value.</p>
+
+<h2>§4 &nbsp;With input noise: the optimum-bandwidth form</h2>
+<p>Re-opening input noise, the total output jitter is the uncorrelated sum (SPEC §10):</p>
+$$ \sigma_{\mathrm{total}}^2 = \sigma_{\mathrm{PLL,VCO}}^2(f_{\mathrm{BW}})
+   + \sigma_{\mathrm{in}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{floor}}^2 . $$
+<p>The MDLL is the special case in which the VCO term does <em>not</em> trade against bandwidth: it is
+fixed at $\tfrac{\sqrt N}{2}\,\sigma_{\mathrm{VCO,c2c}}$ by the reset rate, so there is no
+$A/f_{\mathrm{BW}}$ to minimize against an $\sigma_{\mathrm{in}}\propto\sqrt{f_{\mathrm{BW}}}$ term. The
+loop bandwidth only has to track slow frequency/temperature drift. The minimized total jitter is
+therefore a straight uncorrelated sum of the fixed VCO floor and the residual error sources:</p>
+
+<div class="key">
+  <span class="callout-t">Optimum-BW form — MDLL</span>
+  $$ \boxed{\;F_{\mathrm{mdll}} = \sqrt{\Big(\tfrac{\sqrt N}{2}\,\sigma_{\mathrm{VCO,c2c}}\Big)^2
+     + \sigma_{\mathrm{ref}}^2 + \sigma_{\mathrm{mux}}^2}\;} $$
+</div>
+
+<p>The two penalty terms are the price of the hard reset. Mux mismatch $r_{\mathrm{mux}}&gt;1$ both
+scales the random jitter (inside $K_{\mathrm{mdll}}=\tfrac12\sqrt{N\,r_{\mathrm{mux}}}$) and, because the
+replaced cycle is never electrically identical to a regular one, injects a periodic <em>edge-replacement
+deterministic-jitter spur</em> at $f_{\mathrm{ref}}$ &mdash; a structural tone that survives averaging and
+sets a spur-limited floor ($\sigma_{\mathrm{ref}}$, $\sigma_{\mathrm{mux}}$). Together with the $\sqrt N$
+floor on the VCO term, these define the MDLL's practical envelope: it wins decisively at low&ndash;moderate
+$N$ with a clean periodic reference edge, and degrades as $N$ rises.</p>
+
+<h2>§5 &nbsp;Result</h2>
+<div class="key">
+  <span class="callout-t">Result</span>
+  <p style="margin:.2em 0 0">The periodic hard reset truncates the VCO random walk every $N$ cycles, so
+  the effective corner is the reset rate $f_{\mathrm{ref}}$, independent of loop bandwidth, and the
+  output VCO jitter is</p>
+  $$ K_{\mathrm{mdll}} = \tfrac12\sqrt{N\,r_{\mathrm{mux}}} = 2.24 \quad(N=20,\ r_{\mathrm{mux}}=1), $$
+  <p style="margin:.3em 0 0">a direct VCO-noise reduction to $0.16\times$ conventional &mdash; but one
+  that <em>grows as $\sqrt N$</em>, so the win erodes as the multiplication ratio rises.</p>
+</div>
+
+<div id="mdllK" class="chart"></div>
+<p class="figcap"><b>$K_{\mathrm{mdll}}$ grows as $\sqrt N$.</b> From <code>PLL.kArch('mdll',{N:v})</code>
+swept over $N = 2..64$, with $K_{\mathrm{conv}} = 14.1$ (flat, $N$-independent at fixed $f_{\mathrm{BW}}$,
+$f_0$) drawn as a faint reference line. The MDLL only wins while $N$ stays low&ndash;moderate: at the
+canonical $N=20$, $K_{\mathrm{mdll}} = 2.24 \ll 14.1$, but the gap closes as $N$ rises because more cycles
+accumulate between resets. The open marker sits at the canonical $N=20$.</p>
+
+<p>For the conceptual and comparative treatment &mdash; the hard-reset-vs-soft-injection contrast, the
+penalties in depth, and the final-answer card &mdash; see the <a href="07-mdll.html">MDLL deep dive</a>.
+Every equation and the full simulation engine are collected in the <a href="13-appendix.html">appendix</a>.</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+
+  // ---- K_mdll vs N (√N growth) with conventional K = 14.1 reference ----
+  var Nvals = [], kMdll = [], kConv = [];
+  for (var n = 2; n <= 64; n++) {
+    Nvals.push(n);
+    kMdll.push(PLL.kArch("mdll", { N: n }));
+    kConv.push(PLL.kArch("conv", { N: n }));   // N-independent → flat 14.1
+  }
+  var Ncanon = 20, kCanon = PLL.kArch("mdll", { N: Ncanon });
+
+  var traces = [
+    { x: Nvals, y: kConv, mode: "lines", name: "K_conv = 14.1  (N-independent)",
+      line: { color: C.conv, width: 1.4, dash: "dot" }, opacity: 0.55 },
+    { x: Nvals, y: kMdll, mode: "lines", name: "K_mdll = ½√(N·r_mux)",
+      line: { color: C.mdll, width: 2.2 } },
+    { x: [Ncanon], y: [kCanon], mode: "markers+text", name: "canonical N = 20",
+      marker: { color: C.mdll, size: 9, symbol: "circle-open", line: { width: 2 } },
+      text: ["  N=20, K=" + kCanon.toFixed(2)], textposition: "top right",
+      textfont: { color: C.mdll, size: 11 } }
+  ];
+  PLLCharts.plot("mdllK", traces, {
+    legendH: true,
+    x: { title: "subharmonic / multiplication ratio  N" },
+    y: { title: "K = σ_PLL,VCO / σ_VCO,c2c" }
+  });
+})();
+</script>
+</body>
+</html>

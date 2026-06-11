@@ -49,6 +49,8 @@ a:hover{text-decoration:underline}
 #sidebar nav a.active{
   background:var(--panel);color:var(--ink);border-left-color:var(--accent);font-weight:600;
 }
+#sidebar nav .navgroup{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:#5c6b7a;
+  font-weight:700;padding:14px 22px 5px;margin-top:6px;border-top:1px solid var(--line)}
 .content{flex:1 1 auto;min-width:0;display:flex;justify-content:center;padding:0 32px}
 main{width:100%;max-width:var(--maxw);padding:40px 0 90px}
 

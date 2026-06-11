@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Step-by-step derivation of the FIR fractional-N PLL VCO-jitter ratio: from the free-running VCO random walk to f_c≈f_REF/4 and K_firfn≈1.26, with the optimum-bandwidth form and residual ΔΣ floor.">
+<link rel="icon" href="favicon.svg">
+<title>FIR Fractional-N PLL — Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="21">
+
+<div class="crumb">Derivation · FIR Fractional-N PLL</div>
+<h1>FIR Fractional-N PLL — the derivation, in order</h1>
+<p class="subtitle">Same spine as every page: a free-running VCO accumulates phase as a random walk
+fixed by one number, $\sigma_{\mathrm{VCO,c2c}}$. What is special here is the <em>corner</em>. A
+fractional-N ΔΣ modulator normally forbids a wide loop; a 35-tap digital FIR removes that constraint
+without filtering the VCO, so the VCO-suppression corner runs out to $f_{\mathrm{ref}}/4$ — the widest
+of all seven — and the master formula gives $K_{\mathrm{firfn}}\approx1.26$ at the canonical point.</p>
+
+<h2>§1 — Start: the free-running VCO</h2>
+<p>This section is identical on every derivation page; it is the shared spine (see
+<a href="01-jitter-definitions.html">Pages 1–2</a>). Model the free-running VCO as white-FM: its
+absolute timing jitter is a Wiener process. The per-period (absolute period) jitter is set by the
+cycle-to-cycle number,</p>
+$$ \sigma_{T}=\frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>The variance added per VCO cycle is $\sigma_T^2$, so the <b>diffusion rate</b> is</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>The one-sided timing-jitter PSD and the corresponding phase-noise PSD are then</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2 S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+<p>That is the canonical $1/f^2$ line (−20 dB/dec). <b>The whole VCO phase-noise line is fixed by the
+single number $\sigma_{\mathrm{VCO,c2c}}$</b> — every architecture below differs only in <em>where</em>
+it places the high-pass corner that truncates this random walk.</p>
+
+<h2>§2 — The FIR mechanism and its effective corner $f_c$</h2>
+<p>A fractional-N synthesizer dithers the feedback divider with a ΔΣ (MASH) modulator to realize the
+fractional ratio. That dithering injects quantization noise whose spectrum <b>peaks at
+$f_{\mathrm{ref}}/2$</b>. This noise passes through the loop's low-pass to the output, so a wide loop
+bandwidth admits a large amount of it. The constraint is sharp: for the integrated ΔΣ noise to stay
+negligible,</p>
+$$ f_{\mathrm{BW}} \lesssim 0.0007\,f_{\mathrm{ref}}, $$
+<p>whereas good VCO suppression wants a bandwidth roughly <b>360× wider</b> than that. The two pull in
+opposite directions, and the conflict is worst for a ring oscillator, which has the most VCO noise and
+therefore needs the wide bandwidth most.</p>
+
+<p>A 35-tap digital FIR placed between the feedback divider and the phase detector resolves the
+conflict. The key is <em>what it does and does not filter</em>:</p>
+<div class="key">
+  <span class="callout-t">Why the FIR widens the corner without limiting the loop</span>
+  The FIR delay line is built from flip-flops <b>clocked by the VCO</b>. Any VCO phase perturbation
+  therefore propagates straight through the delay line to the output — <b>the FIR does not filter the
+  VCO</b>, so it does not cap the loop bandwidth. It only filters the slowly-varying ΔΣ phase pattern
+  riding on the divider output, suppressing it at $f_{\mathrm{ref}}/2$ by $\mathrm{Rej}=62$ dB. ΔΣ-noise
+  suppression and loop bandwidth become <em>independent knobs</em>.
+</div>
+<p>With the ΔΣ constraint lifted, the loop bandwidth can be pushed far past the usual
+$f_{\mathrm{ref}}/20$ stability rule, all the way to a fixed fraction of the reference. The VCO sees a
+first-order high-pass whose corner is that bandwidth, so the effective VCO-suppression corner is</p>
+$$ \boxed{\;f_{c,\mathrm{firfn}} \approx \tfrac14\,f_{\mathrm{ref}}\;} $$
+<p>— the widest of all seven architectures (Kong &amp; Razavi 2018). At the canonical $f_{\mathrm{ref}}=1$
+GHz this is $f_{c,\mathrm{firfn}}=250$ MHz.</p>
+
+<h2>§3 — Integrate to the jitter ratio</h2>
+<p>The FIR fractional-N loop imposes the same first-order high-pass on VCO phase as a conventional loop
+— only with a far wider corner. For $H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$, integrating the VCO
+timing-jitter PSD against $|H_{\mathrm{hp}}|^2$ gives the universal result of §3 of the spec:</p>
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+<p>Taking the square root and substituting $f_c=f_{c,\mathrm{firfn}}\approx f_{\mathrm{ref}}/4$ with the
+first-order-high-pass constant $c_{\mathrm{firfn}}=1/\sqrt{16\pi}\approx0.141$ gives the master result
+for this architecture:</p>
+$$ \boxed{\;\sigma_{\mathrm{PLL,VCO,firfn}} = K_{\mathrm{firfn}}\,\sigma_{\mathrm{VCO,c2c}},\qquad
+   K_{\mathrm{firfn}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{ref}}/4}}
+   = 0.141\sqrt{\frac{f_0}{f_{\mathrm{ref}}/4}} = 1.26\;} $$
+<p>at the canonical point $f_0=20$ GHz, $f_{\mathrm{ref}}=1$ GHz ($\Rightarrow f_{\mathrm{ref}}/4=250$
+MHz). This is the <b>lowest $K$ of the seven</b> — the FIR did not change the $\sqrt{f_0/f_c}$ scaling
+law, only pushed $f_c$ to the widest value any of the architectures reach.</p>
+
+<div class="warnbox">
+  <span class="callout-t">Read this number honestly</span>
+  $K=1.26$ rides on the canonical $f_{\mathrm{ref}}=1$ GHz, which makes $f_{\mathrm{ref}}/4=250$ MHz —
+  an <em>unrealistically wide</em> loop bandwidth that flatters the score. At the paper's <b>native</b>
+  2.4-GHz / 22.6-MHz point, $f_{\mathrm{ref}}/4=5.7$ MHz and $K\approx2.9$ — between MDLL and the
+  injection-locked PLL. The point is not that FIR fractional-N is universally 11× better; it is that it
+  <em>unlocks</em> a bandwidth (a fixed fraction of $f_{\mathrm{ref}}$) that fractional-N normally
+  forbids. Its standing rises and falls with $f_{\mathrm{ref}}$.
+</div>
+
+<h2>§4 — With input noise: the optimum-bandwidth form</h2>
+<p>Re-open the input-noise side. The total output jitter is the uncorrelated sum of the VCO term
+(decreasing with bandwidth as $\propto f_{\mathrm{BW}}^{-1/2}$), the input term (increasing as
+$\propto\sqrt{f_{\mathrm{BW}}}$ — a wider low-pass admits more PFD/CP/ref/divider noise), and a floor.
+Writing $\sigma_{\mathrm{VCO}}^2=A/f_{\mathrm{BW}}$ with $A=\tfrac{1}{16\pi}f_0\sigma_{\mathrm{VCO,c2c}}^2$
+and $\sigma_{\mathrm{in}}^2=B\,f_{\mathrm{BW}}$, the FIR fractional-N PLL modifies two things relative to
+the conventional baseline: the FIR (with the master–slave sampling filter) suppresses the input/ΔΣ side
+by a gain $G_{\mathrm{FIR}}$ ($B\to B/G_{\mathrm{FIR}}$, letting the bandwidth rise), and a residual ΔΣ
+floor remains, set by the FIR rejection. The optimum-bandwidth form is therefore</p>
+$$ \boxed{\;\sigma_{\mathrm{total,min,firfn}} \approx
+   \sqrt{\;\frac{A}{f_{\mathrm{BW}}} + \frac{B}{G_{\mathrm{FIR}}}\,f_{\mathrm{BW}}
+   + \big(\sigma_{\Delta\Sigma}\,10^{-\mathrm{Rej}/20}\big)^2\;}\;} \;=\; F_{\mathrm{firfn}}. $$
+<p>The residual ΔΣ floor $\sigma_{\Delta\Sigma}\,10^{-\mathrm{Rej}/20}$ falls <b>1:1</b> with the FIR
+rejection: every 20 dB of rejection divides the floor by ten. The minimizing bandwidth lands near
+$f_{\mathrm{BW}}\approx f_{\mathrm{ref}}/7$. Below ≈50 dB the ΔΣ residual dominates the wide-band output;
+past ≈60 dB the VCO term takes over and more rejection buys little — which is exactly why the paper's
+35-tap, carefully weighted design targets 62 dB, landing on the knee.</p>
+
+<h2>§5 — Result</h2>
+<div class="key">
+  <span class="callout-t">Result — FIR Fractional-N PLL</span>
+  <p style="margin:.3em 0 0">The FIR removes the fractional-N ΔΣ bandwidth cap without filtering the
+  VCO, so the VCO-suppression corner reaches $f_{c,\mathrm{firfn}}\approx f_{\mathrm{ref}}/4$ — the
+  widest of all. Through the unchanged $\sqrt{f_0/f_c}$ master law,</p>
+  $$ K_{\mathrm{firfn}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{ref}}/4}} \approx 1.26
+     \quad(\text{canonical; }\approx2.9\text{ at the paper's native }f_{\mathrm{ref}}=22.6\text{ MHz}). $$
+  <p style="margin:.4em 0 0">With input noise re-opened, $\sigma_{\mathrm{total,min,firfn}} =
+  \sqrt{A/f_{\mathrm{BW}}+(B/G_{\mathrm{FIR}})f_{\mathrm{BW}}+(\sigma_{\Delta\Sigma}10^{-\mathrm{Rej}/20})^2}$,
+  with the residual ΔΣ floor falling 1:1 with the FIR rejection.</p>
+</div>
+
+<div id="firTrap" class="chart"></div>
+<p class="figcap">The fractional-N bandwidth trap, and how the FIR escapes it. The VCO-noise jitter
+(grey) falls with loop bandwidth; the residual ΔΣ floor (red, $\sqrt{\mathrm{floor2}}$) is flat because
+the FIR has pinned it 62 dB down; the total (lime) is their uncorrelated sum versus bandwidth and stays
+low far to the right, where the wide corner crushes the VCO noise. Bandwidth axis is log, jitter in fs.
+<code>PLL.totalJitterCurve('firfn',{})</code>.</p>
+
+<p style="margin-top:1.6em">For the conceptual and comparative treatment — the implementation (XOR phase
+detectors, resistor-weighted taps, delay-line power, spurs) and how this stands against the other
+wide-bandwidth architectures — see the <a href="09-fir-fractional-n.html">deep dive</a>. Every equation
+and the full simulation engine are collected in the <a href="13-appendix.html">appendix</a>.</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+  var c = PLL.totalJitterCurve('firfn', {});
+  var floorFs = Math.sqrt(c.floor2) * 1e15;
+  PLLCharts.plot('firTrap', [
+    { x: c.fBW.map(function (v) { return v / 1e6; }),
+      y: c.vco.map(function (v) { return v * 1e15; }),
+      name: 'VCO jitter (falls)', mode: 'lines', line: { color: C.conv, width: 2 } },
+    { x: c.fBW.map(function (v) { return v / 1e6; }),
+      y: c.fBW.map(function () { return floorFs; }),
+      name: 'ΔΣ floor (√floor2, 62-dB FIR)', mode: 'lines', line: { color: '#ff6b6b', width: 2, dash: 'dot' } },
+    { x: c.fBW.map(function (v) { return v / 1e6; }),
+      y: c.total.map(function (v) { return v * 1e15; }),
+      name: 'total vs BW', mode: 'lines', line: { color: C.firfn, width: 2.6 } }
+  ], { x: { type: 'log', title: 'Loop bandwidth (MHz)' }, y: { title: 'jitter (fs)' }, legendH: true });
+})();
+</script>
+</body>
+</html>

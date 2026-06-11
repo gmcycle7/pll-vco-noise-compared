@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Step-by-step derivation of the injection-locked PLL VCO-jitter ratio: from the free-running VCO random walk through the Adler high-pass corner f_L to the boxed master result K_inj.">
+<link rel="icon" href="favicon.svg">
+<title>Injection-Locked PLL — Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="20">
+
+<div class="crumb">Derivation · Injection-Locked PLL</div>
+<h1>Injection-Locked PLL — Derivation</h1>
+<p class="subtitle">The pure mathematics, in order: start from the free-running VCO random walk, turn
+the Adler injection-pulling equation into an effective high-pass corner $f_L$, integrate to the boxed
+master ratio $K_{\mathrm{inj}}$, then re-open input noise to get the optimum-bandwidth form
+$F_{\mathrm{injPLL}}$ — which, uniquely, cannot collapse to a single constant.</p>
+
+<h2>§1 Start: the free-running VCO</h2>
+<p>Every architecture on this site shares one spine. A free-running VCO accumulates phase as a Wiener
+process (white-FM): the variance added per VCO cycle is $\sigma_T^2$, where the per-period jitter is
+fixed by the cycle-to-cycle number through</p>
+$$ \sigma_T = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>The diffusion rate of the random walk follows directly:</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>The one-sided timing-jitter PSD and the phase-noise PSD are then</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2 S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}, $$
+<p>the canonical $1/f^2$ line ($-20$ dB/dec). <b>The entire free-running VCO phase-noise line is fixed
+by the single number $\sigma_{\mathrm{VCO,c2c}}$</b> — set the cycle-to-cycle jitter and the whole
+spectrum is determined. This shared starting point is built up in detail on
+<a href="01-jitter-definitions.html">Pages 1–2</a>.</p>
+
+<h2>§2 The Adler mechanism → the effective corner $f_L$</h2>
+<p>Injection locking acts on the oscillator itself, not the loop. Let $\theta$ be the VCO phase
+relative to the injected (sub)harmonic. The injection-pulling dynamics reduce to the Adler equation</p>
+$$ \frac{d\theta}{dt} = \Delta\omega - \omega_L\sin\theta + n_\phi(t). \tag{A1}$$
+<p>A locked fixed point $\theta_0$ exists only when $\sin\theta_0 = \Delta\omega/\omega_L$, i.e. when</p>
+$$ |\Delta\omega| &lt; \omega_L. $$
+<p>Linearizing about $\theta_0$ with $\tilde\theta=\theta-\theta_0$ gives, since
+$\tfrac{d}{d\theta}\sin\theta\big|_{\theta_0}=\cos\theta_0$,</p>
+$$ \frac{d\tilde\theta}{dt}\approx -\,\omega_L\cos\theta_0\,\tilde\theta + n_\phi(t)
+   \;\Longrightarrow\; \omega_{\mathrm{inj}}=\omega_L\cos\theta_0. \tag{A2}$$
+<p>So injection supplies a <b>restoring force</b> of strength $\omega_{\mathrm{inj}}$ on the VCO phase.
+A first-order restoring force is a single-pole high-pass on VCO noise:</p>
+$$ H_{\mathrm{VCO,inj}}(s)\approx \frac{s}{s+\omega_{\mathrm{inj}}},\qquad
+   \omega_{\mathrm{inj}}=\omega_L\cos\theta_0. \tag{A3}$$
+<p>The corner $\omega_{\mathrm{inj}}$ is <b>not</b> the loop bandwidth: it is set by injection strength,
+pulse shape, tank $Q$, the phase alignment $\theta_0$, and the subharmonic ratio. The lock range itself
+is the paper's Eq. 7 — subharmonic injection once every $N$ cycles gives an effective injected current
+$I_{\mathrm{inj}}/N$, so</p>
+$$ \omega_L = \frac{\omega_0}{2Q}\,
+   \frac{I_{\mathrm{inj}}/(N I_{\mathrm{osc}})}{\sqrt{1-(I_{\mathrm{inj}}/(N I_{\mathrm{osc}}))^2}}. \tag{7}$$
+<p>Note the lock range <b>shrinks as $1/N$</b> — the key limit on high-$N$ single-step designs. With
+$Q=10$, $I_{\mathrm{inj}}/I_{\mathrm{osc}}=0.5$ and $N=20$, Eq. 7 gives the paper's chip-A 20-GHz lock
+range $f_L=\omega_L/2\pi\approx 25$ MHz, roughly $12.5\times f_{\mathrm{BW}}$ at the canonical point. The
+effective VCO-suppression corner is therefore $\max(f_{\mathrm{BW}},f_L)=f_L$ in a good design — which is
+exactly why injection beats merely raising the loop bandwidth.</p>
+
+<div class="note">
+  <span class="callout-t">Discrete cross-check (the AR(1) view, SPEC §3.3)</span>
+  <p style="margin:.2em 0 0">Sampling Eq. (A1) once per injection (rate $f_{\mathrm{ref}}$, variance
+  $N\sigma_T^2$ accrued between events) with per-event pull fraction $a_{\mathrm{inj}}$ gives a
+  first-order AR(1) recursion $x_{k+1}=(1-a_{\mathrm{inj}})x_k+\eta_k$ with steady-state variance</p>
+  $$ \mathrm{Var}=\frac{N\sigma_T^2}{a_{\mathrm{inj}}(2-a_{\mathrm{inj}})},\qquad
+     f_L\approx\frac{a_{\mathrm{inj}}}{2\pi}\,f_{\mathrm{ref}}. $$
+  <p style="margin:.4em 0 0">So $a_{\mathrm{inj}}=2\pi f_L/f_{\mathrm{ref}}$ ties the per-pulse strength
+  to the physical lock range. As $a_{\mathrm{inj}}\to1$ the residual approaches $\sigma_T\sqrt N$ — the
+  MDLL hard-reset floor — but never reaches it. Injection pulling is a <b>soft</b> reset.</p>
+</div>
+
+<h2>§3 Integrate to the jitter ratio</h2>
+<p>The output VCO-jitter variance is the residual high-pass acting on the free-running spectrum. With
+$\omega_{\mathrm{inj}}\gg\omega_{\mathrm{BW}}$ the injection corner $f_L$ dominates the cascade, so the
+residual is the first-order high-pass with corner $f_c=f_L$:</p>
+$$ \sigma_{\mathrm{PLL,VCO,inj}}^2=\frac{1}{(2\pi f_{\mathrm{out}})^2}\int_0^\infty
+   |H_{\mathrm{res,injPLL}}(f)|^2 S_{\phi,\mathrm{VCO}}(f)\,df
+   =\int_0^\infty |H_{\mathrm{hp}}(f)|^2 S_{x,\mathrm{VCO}}(f)\,df. $$
+<p>The shared high-pass integral (SPEC §3) evaluates to</p>
+$$ \sigma_{\mathrm{PLL,VCO,inj}}^2=\frac{D}{8\pi f_L}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_L}. $$
+<p>Taking the square root gives the master result for this architecture:</p>
+
+<div class="key">
+  <span class="callout-t">Master result — Injection-Locked PLL</span>
+  $$ \boxed{\;\sigma_{\mathrm{PLL,VCO,inj}}=K_{\mathrm{inj}}\,\sigma_{\mathrm{VCO,c2c}},\qquad
+     K_{\mathrm{inj}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_L}}\approx 4.0\;}$$
+  <p style="margin:.4em 0 0">at $f_L=25$ MHz (the paper's chip-A 20-GHz lock range), with $f_0=20$ GHz.
+  Tying $f_L$ to the per-pulse strength via §3.3 gives the equivalent form</p>
+  $$ K_{\mathrm{inj}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{\tfrac12\alpha_{\mathrm{inj}}(2-\alpha_{\mathrm{inj}})\,f_{\mathrm{ref}}}}. $$
+</div>
+
+<p>Same $\sqrt{f_0/f_c}$ scaling and the same $c=1/\sqrt{16\pi}\approx0.141$ constant as the
+conventional high-pass — the architecture only moves the corner from $f_{\mathrm{BW}}$ to the much wider
+$f_L$. That single move drops $K$ from $K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}\approx14.1$ to
+$K_{\mathrm{inj}}\approx4.0$ (a ratio of $0.28$ vs conventional).</p>
+
+<h2>§4 With input noise: the optimum-bandwidth form $F_{\mathrm{injPLL}}$</h2>
+<p>At fixed bandwidth only VCO noise mattered. Re-opening input noise, the total output jitter is an
+uncorrelated sum, and the residual transfer is a genuine <b>cascade</b> of the PLL high-pass and the
+injection high-pass (the wider corner wins, they do not add):</p>
+$$ H_{\mathrm{res,injPLL}}(s)=\frac{1}{1+L(s)}\cdot\frac{s}{s+\omega_{\mathrm{inj}}}
+   \xrightarrow{\ \omega_{\mathrm{inj}}\gg\omega_{\mathrm{BW}}\ }\frac{s}{s+\omega_{\mathrm{inj}}}. $$
+<p>The VCO term still <em>decreases</em> with bandwidth ($\propto f_{\mathrm{BW}}^{-1/2}$) and the input
+term <em>increases</em> ($\sigma_{\mathrm{in}}\propto\sqrt{f_{\mathrm{BW}}}$), but injection adds two
+floors that no choice of bandwidth can remove: the injection-source noise raised by $N$ inside $f_L$,
+and the injection / pseudo-lock spur. The minimum is therefore a true multivariable function:</p>
+
+<div class="key">
+  <span class="callout-t">Optimum-bandwidth result — Injection-Locked PLL</span>
+  $$ \boxed{\;\sigma_{\mathrm{total,min,injPLL}} = F_{\mathrm{injPLL}}
+     (\sigma_{\mathrm{VCO,c2c}},\sigma_{\mathrm{in}},\sigma_{\mathrm{inj}},
+      f_{\mathrm{out}},f_{\mathrm{ref}},N,\omega_{\mathrm{inj}},\Delta\omega)\;}$$
+  $$ \approx \sqrt{\;\underbrace{K_{\mathrm{inj}}^2\sigma_{\mathrm{VCO,c2c}}^2}_{\text{residual VCO}}
+     +\underbrace{N^2\sigma_{\mathrm{inj}}^2}_{\text{injection-source floor}}
+     +\underbrace{\sigma_{\mathrm{in}}^2\!\big|_{f_L\text{-suppressed}}}_{\text{input residual}}
+     +\underbrace{\sigma_{\mathrm{spur}}^2}_{\text{inj/pseudo-lock spur}}\;},\quad
+     \text{valid only if } |\Delta\omega| &lt; \omega_L. $$
+</div>
+
+<p>Unlike every loop-based architecture, this <b>cannot collapse to $K\cdot\sigma_{\mathrm{VCO,c2c}}$</b>:
+it is floored from below by the injection-source term $N\sigma_{\mathrm{inj}}$ and the spur, and it is
+destroyed entirely once $|\Delta\omega|&gt;\omega_L$ (the fixed point disappears and the loop
+pseudo-locks). There are two independent knobs — $f_{\mathrm{BW,opt}}$ for frequency tracking and
+$\omega_{\mathrm{inj,opt}}$ (or $\alpha_{\mathrm{inj,opt}}$) for VCO phase-noise suppression — so the
+optimum is not a single geometric mean.</p>
+
+<h2>§5 Result</h2>
+<div class="key">
+  <span class="callout-t">Result</span>
+  <p style="margin:.2em 0 0">At fixed bandwidth the injection-locked PLL collapses to one number,</p>
+  $$ K_{\mathrm{inj}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_L}}\approx 4.0
+     \quad(f_L=25\ \text{MHz},\ f_0=20\ \text{GHz}), $$
+  <p style="margin:.4em 0 0">because injection pulling suppresses the VCO phase trajectory all the way
+  out to the lock range $f_L\gg f_{\mathrm{BW}}$, not just to the loop bandwidth. With input noise the
+  same physics becomes the floored, $\Delta\omega$-gated function $F_{\mathrm{injPLL}}$ above.</p>
+</div>
+
+<div id="injPN" class="chart tall"></div>
+<p class="figcap"><b>Result</b> — Output phase noise of the injection-locked PLL (pink) vs the
+conventional PLL (grey) and the free-running VCO (dashed). The injection high-pass holds VCO noise down
+past the loop bandwidth $f_{\mathrm{BW}}=2$ MHz all the way to the lock range $f_L\approx25$ MHz (dashed
+vline), where the free-running $1/f^2$ line returns — the corner $f_L$ of $K_{\mathrm{inj}}$ made
+visible. Built from <code>PLL.phaseNoise('injpll')</code> vs <code>PLL.phaseNoise('conv')</code>.</p>
+
+<p style="margin-top:1.6em">See the full conceptual treatment on the
+<a href="08-injection-locked.html">injection-locked PLL deep dive</a>, and every equation and the
+simulation engine in the <a href="13-appendix.html">appendix</a>.</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body. */
+(function () {
+  var C = PLL.COLORS;
+  var inj = PLL.phaseNoise('injpll', {}), cv = PLL.phaseNoise('conv', {});
+  var fL = PLL.fL({}), fBW = PLL.defaults.fBW;
+  PLLCharts.plot('injPN', [
+    { x: inj.f, y: inj.free, name: 'free-running VCO', mode: 'lines',
+      line: { color: C.conv, width: 1.5, dash: 'dash' } },
+    { x: cv.f, y: cv.L, name: 'Conventional PLL', mode: 'lines',
+      line: { color: C.conv, width: 2 } },
+    { x: inj.f, y: inj.L, name: 'Injection-Locked PLL', mode: 'lines',
+      line: { color: C.injpll, width: 2.6 } }
+  ], {
+    x: { type: 'log', title: 'Offset frequency (Hz)' },
+    y: { title: 'L(f)  (dBc/Hz)' }, legendH: true,
+    shapes: [PLLCharts.vline(fBW, C.conv), PLLCharts.vline(fL, C.injpll, 'dash')],
+    annotations: [PLLCharts.ann(fBW, 0.06, ' f_BW', C.conv),
+                  PLLCharts.ann(fL, 0.06, ' f_L', C.injpll)]
+  });
+})();
+</script>
+</body>
+</html>

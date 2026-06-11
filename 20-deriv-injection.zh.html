@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="注入鎖定 PLL 的 VCO-jitter 比值逐步推導：從自由運行 VCO 的隨機漫步出發，將 Adler 注入拉動方程式轉成等效高通轉角 f_L，積分得到方框中的主結果 K_inj。">
+<link rel="icon" href="favicon.svg">
+<title>注入鎖定 PLL — 推導 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="20" data-lang="zh">
+
+<div class="crumb">推導 · 注入鎖定 PLL</div>
+<h1>注入鎖定 PLL — 推導</h1>
+<p class="subtitle">純粹的數學，依序展開：從自由運行 VCO 的隨機漫步 random walk 出發，把 Adler 注入拉動
+方程式轉成等效高通轉角 corner $f_L$，積分得到方框中的主比值 $K_{\mathrm{inj}}$，再重新放入輸入雜訊，
+得到最佳頻寬形式 $F_{\mathrm{injPLL}}$——而它獨一無二地<em>無法</em>化簡為單一常數。</p>
+
+<h2>§1 起點：自由運行的 VCO</h2>
+<p>本站每一種架構都共用同一根主幹。一個自由運行的 VCO 以維納過程（Wiener
+process，white-FM）的形式累積相位：每個 VCO 週期所增加的變異數為 $\sigma_T^2$，而其單週期 jitter 則由
+逐週期（cycle-to-cycle）數值透過下式固定</p>
+$$ \sigma_T = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>隨機漫步的擴散率直接由此而來：</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>單邊（one-sided）時序 jitter PSD 與相位雜訊 PSD 於是為</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2 S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}, $$
+<p>即標準的 $1/f^2$ 斜線（$-20$ dB/dec）。<b>整條自由運行 VCO 相位雜訊斜線都由單一數值
+$\sigma_{\mathrm{VCO,c2c}}$ 所固定</b>——設定好逐週期 jitter，整個頻譜就被決定了。這個共用的起點在
+<a href="01-jitter-definitions.zh.html">第 1–2 頁</a>有詳細的建立過程。</p>
+
+<h2>§2 Adler 機制 → 等效轉角 $f_L$</h2>
+<p>注入鎖定作用於振盪器本身，而非迴路。令 $\theta$ 為 VCO 相對於被注入（次）諧波的相位。
+注入拉動動態可化簡為 Adler 方程式</p>
+$$ \frac{d\theta}{dt} = \Delta\omega - \omega_L\sin\theta + n_\phi(t). \tag{A1}$$
+<p>只有當 $\sin\theta_0 = \Delta\omega/\omega_L$，亦即</p>
+$$ |\Delta\omega| &lt; \omega_L. $$
+<p>時，才存在一個鎖定的不動點 $\theta_0$。在 $\theta_0$ 周圍以 $\tilde\theta=\theta-\theta_0$ 線性化，由於
+$\tfrac{d}{d\theta}\sin\theta\big|_{\theta_0}=\cos\theta_0$，可得</p>
+$$ \frac{d\tilde\theta}{dt}\approx -\,\omega_L\cos\theta_0\,\tilde\theta + n_\phi(t)
+   \;\Longrightarrow\; \omega_{\mathrm{inj}}=\omega_L\cos\theta_0. \tag{A2}$$
+<p>所以注入對 VCO 相位施加了一個強度為 $\omega_{\mathrm{inj}}$ 的<b>回復力</b>。一階回復力對 VCO 雜訊
+就是一個單極點高通 high-pass：</p>
+$$ H_{\mathrm{VCO,inj}}(s)\approx \frac{s}{s+\omega_{\mathrm{inj}}},\qquad
+   \omega_{\mathrm{inj}}=\omega_L\cos\theta_0. \tag{A3}$$
+<p>轉角 $\omega_{\mathrm{inj}}$ <b>並非</b>迴路頻寬 loop bandwidth：它由注入強度、脈衝形狀、諧振槽 $Q$、
+相位對齊 $\theta_0$ 以及次諧波比值所決定。鎖定範圍 lock range 本身就是論文的式 7——每 $N$ 個週期才注入
+一次的次諧波注入給出等效注入電流 $I_{\mathrm{inj}}/N$，所以</p>
+$$ \omega_L = \frac{\omega_0}{2Q}\,
+   \frac{I_{\mathrm{inj}}/(N I_{\mathrm{osc}})}{\sqrt{1-(I_{\mathrm{inj}}/(N I_{\mathrm{osc}}))^2}}. \tag{7}$$
+<p>注意鎖定範圍<b>會隨 $1/N$ 縮小</b>——這是高 $N$ 單步設計的關鍵限制。取
+$Q=10$、$I_{\mathrm{inj}}/I_{\mathrm{osc}}=0.5$、$N=20$，式 7 給出論文晶片 A 在 20-GHz 下的鎖定範圍
+$f_L=\omega_L/2\pi\approx 25$ MHz，在標準工作點約為 $12.5\times f_{\mathrm{BW}}$。因此在良好的設計中，等效
+VCO 抑制轉角為 $\max(f_{\mathrm{BW}},f_L)=f_L$——這正是注入勝過單純拉高迴路頻寬的原因。</p>
+
+<div class="note">
+  <span class="callout-t">離散交叉驗證（AR(1) 觀點，SPEC §3.3）</span>
+  <p style="margin:.2em 0 0">把式 (A1) 每次注入取樣一次（速率 $f_{\mathrm{ref}}$，事件之間累積變異數
+  $N\sigma_T^2$），並令每事件拉動比例為 $a_{\mathrm{inj}}$，可得一階 AR(1) 遞迴
+  $x_{k+1}=(1-a_{\mathrm{inj}})x_k+\eta_k$，其穩態變異數為</p>
+  $$ \mathrm{Var}=\frac{N\sigma_T^2}{a_{\mathrm{inj}}(2-a_{\mathrm{inj}})},\qquad
+     f_L\approx\frac{a_{\mathrm{inj}}}{2\pi}\,f_{\mathrm{ref}}. $$
+  <p style="margin:.4em 0 0">所以 $a_{\mathrm{inj}}=2\pi f_L/f_{\mathrm{ref}}$ 把每脈衝強度繫到物理上的
+  鎖定範圍。當 $a_{\mathrm{inj}}\to1$ 時，殘餘趨近 $\sigma_T\sqrt N$——也就是 MDLL 硬重置底層——但永遠
+  無法達到。注入拉動是一種<b>柔性</b>重置。</p>
+</div>
+
+<h2>§3 積分得到 jitter 比值</h2>
+<p>輸出的 VCO-jitter 變異數，是作用於自由運行頻譜上的殘餘高通。當
+$\omega_{\mathrm{inj}}\gg\omega_{\mathrm{BW}}$ 時，注入轉角 $f_L$ 主導整個串接，所以殘餘就是轉角為
+$f_c=f_L$ 的一階高通：</p>
+$$ \sigma_{\mathrm{PLL,VCO,inj}}^2=\frac{1}{(2\pi f_{\mathrm{out}})^2}\int_0^\infty
+   |H_{\mathrm{res,injPLL}}(f)|^2 S_{\phi,\mathrm{VCO}}(f)\,df
+   =\int_0^\infty |H_{\mathrm{hp}}(f)|^2 S_{x,\mathrm{VCO}}(f)\,df. $$
+<p>共用的高通積分（SPEC §3）算得</p>
+$$ \sigma_{\mathrm{PLL,VCO,inj}}^2=\frac{D}{8\pi f_L}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_L}. $$
+<p>取平方根即得本架構的主結果：</p>
+
+<div class="key">
+  <span class="callout-t">主結果——注入鎖定 PLL</span>
+  $$ \boxed{\;\sigma_{\mathrm{PLL,VCO,inj}}=K_{\mathrm{inj}}\,\sigma_{\mathrm{VCO,c2c}},\qquad
+     K_{\mathrm{inj}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_L}}\approx 4.0\;}$$
+  <p style="margin:.4em 0 0">在 $f_L=25$ MHz（論文晶片 A 在 20-GHz 下的鎖定範圍）且 $f_0=20$ GHz 時。
+  透過 §3.3 把 $f_L$ 繫到每脈衝強度，可得等效形式</p>
+  $$ K_{\mathrm{inj}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{\tfrac12\alpha_{\mathrm{inj}}(2-\alpha_{\mathrm{inj}})\,f_{\mathrm{ref}}}}. $$
+</div>
+
+<p>與傳統高通有著相同的 $\sqrt{f_0/f_c}$ 縮放，以及相同的 $c=1/\sqrt{16\pi}\approx0.141$ 常數——本架構
+只是把轉角從 $f_{\mathrm{BW}}$ 移到寬得多的 $f_L$。光是這一移動就把 $K$ 從
+$K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}\approx14.1$ 降到 $K_{\mathrm{inj}}\approx4.0$（相對於傳統
+為 $0.28$ 倍）。</p>
+
+<h2>§4 加入輸入雜訊：最佳頻寬形式 $F_{\mathrm{injPLL}}$</h2>
+<p>在固定頻寬下只有 VCO 雜訊重要。重新放入輸入雜訊後，總輸出 jitter 是一個互不相關的和，而殘餘傳遞則是
+PLL 高通與注入高通真正的<b>串接</b>（較寬的轉角勝出，兩者並不相加）：</p>
+$$ H_{\mathrm{res,injPLL}}(s)=\frac{1}{1+L(s)}\cdot\frac{s}{s+\omega_{\mathrm{inj}}}
+   \xrightarrow{\ \omega_{\mathrm{inj}}\gg\omega_{\mathrm{BW}}\ }\frac{s}{s+\omega_{\mathrm{inj}}}. $$
+<p>VCO 項仍然會隨頻寬<em>下降</em>（$\propto f_{\mathrm{BW}}^{-1/2}$），輸入項則<em>上升</em>
+（$\sigma_{\mathrm{in}}\propto\sqrt{f_{\mathrm{BW}}}$），但注入加入了兩道任何頻寬選擇都無法移除的底層：在 $f_L$
+內被抬高 $N$ 倍的注入源雜訊，以及注入／偽鎖定突波。因此最小值是一個真正的多變數函數：</p>
+
+<div class="key">
+  <span class="callout-t">最佳頻寬結果——注入鎖定 PLL</span>
+  $$ \boxed{\;\sigma_{\mathrm{total,min,injPLL}} = F_{\mathrm{injPLL}}
+     (\sigma_{\mathrm{VCO,c2c}},\sigma_{\mathrm{in}},\sigma_{\mathrm{inj}},
+      f_{\mathrm{out}},f_{\mathrm{ref}},N,\omega_{\mathrm{inj}},\Delta\omega)\;}$$
+  $$ \approx \sqrt{\;\underbrace{K_{\mathrm{inj}}^2\sigma_{\mathrm{VCO,c2c}}^2}_{\text{residual VCO}}
+     +\underbrace{N^2\sigma_{\mathrm{inj}}^2}_{\text{injection-source floor}}
+     +\underbrace{\sigma_{\mathrm{in}}^2\!\big|_{f_L\text{-suppressed}}}_{\text{input residual}}
+     +\underbrace{\sigma_{\mathrm{spur}}^2}_{\text{inj/pseudo-lock spur}}\;},\quad
+     \text{valid only if } |\Delta\omega| &lt; \omega_L. $$
+</div>
+
+<p>與每一種以迴路為基礎的架構不同，本架構<b>無法化簡為 $K\cdot\sigma_{\mathrm{VCO,c2c}}$</b>：它被注入源項
+$N\sigma_{\mathrm{inj}}$ 與突波從下方設下底限，而且一旦 $|\Delta\omega|&gt;\omega_L$ 就會被徹底摧毀（不動點
+消失，迴路進入偽鎖定）。它有兩個互相獨立的旋鈕——用於頻率追蹤的 $f_{\mathrm{BW,opt}}$，以及用於 VCO
+相位雜訊抑制的 $\omega_{\mathrm{inj,opt}}$（或 $\alpha_{\mathrm{inj,opt}}$）——所以最佳點並非單一的幾何
+平均。</p>
+
+<h2>§5 結果</h2>
+<div class="key">
+  <span class="callout-t">結果</span>
+  <p style="margin:.2em 0 0">在固定頻寬下，注入鎖定 PLL 化簡為單一數值，</p>
+  $$ K_{\mathrm{inj}}=\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_L}}\approx 4.0
+     \quad(f_L=25\ \text{MHz},\ f_0=20\ \text{GHz}), $$
+  <p style="margin:.4em 0 0">因為注入拉動把 VCO 相位軌跡一路抑制到鎖定範圍 $f_L\gg f_{\mathrm{BW}}$，而不只是
+  抑制到迴路頻寬。加入輸入雜訊後，同樣的物理就變成上面那個有底限、受 $\Delta\omega$ 把關的函數
+  $F_{\mathrm{injPLL}}$。</p>
+</div>
+
+<div id="injPN" class="chart tall"></div>
+<p class="figcap"><b>結果</b> — 注入鎖定 PLL（粉紅）相對於傳統 PLL（灰）與自由運行 VCO（虛線）的輸出相位
+雜訊。注入高通把 VCO 雜訊壓低，越過迴路頻寬 $f_{\mathrm{BW}}=2$ MHz，一路延伸到鎖定範圍
+$f_L\approx25$ MHz（虛線垂直線），超過該處自由運行的 $1/f^2$ 斜線就回來了——這就是讓 $K_{\mathrm{inj}}$ 的
+轉角 corner $f_L$ 現形。由 <code>PLL.phaseNoise('injpll')</code> 對 <code>PLL.phaseNoise('conv')</code>
+建構。</p>
+
+<p style="margin-top:1.6em">完整的概念性闡述見<a href="08-injection-locked.zh.html">注入鎖定 PLL 深入剖析</a>，
+每一條方程式與模擬引擎則見<a href="13-appendix.zh.html">附錄</a>。</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body. */
+(function () {
+  var C = PLL.COLORS;
+  var inj = PLL.phaseNoise('injpll', {}), cv = PLL.phaseNoise('conv', {});
+  var fL = PLL.fL({}), fBW = PLL.defaults.fBW;
+  PLLCharts.plot('injPN', [
+    { x: inj.f, y: inj.free, name: 'free-running VCO', mode: 'lines',
+      line: { color: C.conv, width: 1.5, dash: 'dash' } },
+    { x: cv.f, y: cv.L, name: 'Conventional PLL', mode: 'lines',
+      line: { color: C.conv, width: 2 } },
+    { x: inj.f, y: inj.L, name: 'Injection-Locked PLL', mode: 'lines',
+      line: { color: C.injpll, width: 2.6 } }
+  ], {
+    x: { type: 'log', title: 'Offset frequency (Hz)' },
+    y: { title: 'L(f)  (dBc/Hz)' }, legendH: true,
+    shapes: [PLLCharts.vline(fBW, C.conv), PLLCharts.vline(fL, C.injpll, 'dash')],
+    annotations: [PLLCharts.ann(fBW, 0.06, ' f_BW', C.conv),
+                  PLLCharts.ann(fL, 0.06, ' f_L', C.injpll)]
+  });
+})();
+</script>
+</body>
+</html>

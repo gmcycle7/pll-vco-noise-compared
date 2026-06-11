@@ -17,7 +17,14 @@
     { id: "11", base: "11-optimum-bandwidth",     en: "Optimum-BW with Input Noise", zh: "最佳頻寬 + 輸入雜訊" },
     { id: "12", base: "12-simulator",             en: "Interactive Simulator",       zh: "互動模擬器" },
     { id: "13", base: "13-appendix",              en: "Code & Formula Appendix",     zh: "公式與程式碼附錄" },
-    { id: "14", base: "14-references",            en: "References & Further Reading", zh: "參考文獻與延伸閱讀" }
+    { id: "14", base: "14-references",            en: "References & Further Reading", zh: "參考文獻與延伸閱讀" },
+    { id: "15", base: "15-deriv-conventional",    en: "Conventional PLL",            zh: "傳統 PLL", group: "Derivations", groupZh: "逐步推導" },
+    { id: "16", base: "16-deriv-sspll",           en: "SSPLL",                      zh: "SSPLL" },
+    { id: "17", base: "17-deriv-afpll",           en: "AFPLL",                      zh: "AFPLL" },
+    { id: "18", base: "18-deriv-fpec",            en: "Fast Phase-Error Correction", zh: "快速相位誤差校正" },
+    { id: "19", base: "19-deriv-mdll",            en: "MDLL",                       zh: "MDLL" },
+    { id: "20", base: "20-deriv-injection",       en: "Injection-Locked PLL",       zh: "注入鎖定 PLL" },
+    { id: "21", base: "21-deriv-firfn",           en: "FIR Fractional-N PLL",       zh: "FIR 分數-N PLL" }
   ];
   var STR = {
     en: { brand: "Seven PLL Architectures", tag: "VCO-noise suppression, compared end-to-end",
@@ -46,7 +53,8 @@
   side.id = "sidebar";
   var links = PAGES.map(function (p) {
     var pg = p.id === "00" ? "·" : p.id;
-    return '<a href="' + fileFor(p) + '"' + (p.id === cur ? ' class="active"' : "") +
+    var head = p.group ? '<div class="navgroup">' + (lang === "zh" ? p.groupZh : p.group) + "</div>" : "";
+    return head + '<a href="' + fileFor(p) + '"' + (p.id === cur ? ' class="active"' : "") +
       '><span class="pg">' + pg + '</span>' + titleFor(p) + "</a>";
   }).join("");
   side.innerHTML =

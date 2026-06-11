@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="FIR 分數-N PLL 的 VCO-jitter 比值逐步推導：從自由運行 VCO 的隨機漫步，到 f_c≈f_REF/4 與 K_firfn≈1.26，並含最佳頻寬形式與殘餘 ΔΣ 底層。">
+<link rel="icon" href="favicon.svg">
+<title>FIR 分數-N PLL — 推導 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="21" data-lang="zh">
+
+<div class="crumb">推導 · FIR 分數-N PLL</div>
+<h1>FIR 分數-N PLL — 依序推導</h1>
+<p class="subtitle">和每一頁同一條主軸：自由運行的 VCO 以隨機漫步累積相位，由單一個數字
+$\sigma_{\mathrm{VCO,c2c}}$ 固定。這一頁特別之處在於那個<em>轉角</em>。分數-N 的 ΔΣ
+調變器通常禁止寬迴路；一個 35-tap 數位 FIR 在不濾掉 VCO 的情況下移除了這個限制，於是
+VCO 抑制轉角一路拉到 $f_{\mathrm{ref}}/4$——是七種中最寬的——而主公式在標準工作點給出
+$K_{\mathrm{firfn}}\approx1.26$。</p>
+
+<h2>§1 — 起點：自由運行的 VCO</h2>
+<p>這一節在每一頁推導都相同；它是共用的主軸（見
+<a href="01-jitter-definitions.zh.html">第 1–2 頁</a>）。把自由運行的 VCO 建模為 white-FM：其
+絕對計時 jitter 是一個 Wiener 過程。每週期（絕對週期）jitter 由 cycle-to-cycle
+數字設定，</p>
+$$ \sigma_{T}=\frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>每個 VCO 週期所增加的變異數為 $\sigma_T^2$，所以<b>擴散率</b>為</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>單邊計時-jitter PSD 與對應的相位雜訊 PSD 則為</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2 S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+<p>那就是標準的 $1/f^2$ 直線（−20 dB/dec）。<b>整條 VCO 相位雜訊直線由單一個數字
+$\sigma_{\mathrm{VCO,c2c}}$ 固定</b>——以下每一種架構的差別都只在於它把截斷這個隨機漫步的
+高通轉角放在<em>哪裡</em>。</p>
+
+<h2>§2 — FIR 機制與其等效轉角 $f_c$</h2>
+<p>分數-N 合成器用一個 ΔΣ（MASH）調變器抖動回授除頻器，以實現分數比值。那個抖動會注入
+頻譜<b>在 $f_{\mathrm{ref}}/2$ 處達到峰值</b>的量化雜訊。這個雜訊會通過迴路的低通到達輸出，
+所以寬的迴路頻寬會讓其中一大部分通過。這個約束很尖銳：要讓整合後的 ΔΣ 雜訊維持可忽略，</p>
+$$ f_{\mathrm{BW}} \lesssim 0.0007\,f_{\mathrm{ref}}, $$
+<p>然而良好的 VCO 抑制需要的頻寬約比這個還要<b>寬 360 倍</b>。這兩者朝相反方向拉扯，
+而這個衝突對環形振盪器而言最為嚴重，因為它的 VCO 雜訊最多，因此最需要那個寬頻寬。</p>
+
+<p>一個放在回授除頻器與相位偵測器之間的 35-tap 數位 FIR 化解了這個衝突。關鍵在於
+<em>它濾掉什麼、不濾掉什麼</em>：</p>
+<div class="key">
+  <span class="callout-t">為什麼 FIR 能拓寬轉角卻不限制迴路</span>
+  這個 FIR 延遲線是由<b>以 VCO 計時</b>的正反器建構的。因此 VCO 相位中的任何擾動
+  都會直接傳遍延遲線到達輸出——<b>FIR 並不會濾掉 VCO</b>，所以它不會限制迴路頻寬。
+  它只濾掉騎在除頻器輸出上那個緩慢變化的 ΔΣ 相位圖樣，在 $f_{\mathrm{ref}}/2$ 處將其
+  抑制 $\mathrm{Rej}=62$ dB。ΔΣ 雜訊抑制與迴路頻寬於是變成<em>兩個獨立的旋鈕</em>。
+</div>
+<p>解除了 ΔΣ 約束之後，迴路頻寬可以被推得遠超過慣常的 $f_{\mathrm{ref}}/20$ 穩定度規則，
+一路拉到參考的一個固定比例。VCO 看到的是一個一階高通，其轉角就是那個頻寬，所以等效的
+VCO 抑制轉角為</p>
+$$ \boxed{\;f_{c,\mathrm{firfn}} \approx \tfrac14\,f_{\mathrm{ref}}\;} $$
+<p>——是所有七種架構中最寬的（Kong &amp; Razavi 2018）。在標準的 $f_{\mathrm{ref}}=1$
+GHz 下，這就是 $f_{c,\mathrm{firfn}}=250$ MHz。</p>
+
+<h2>§3 — 積分得到 jitter 比值</h2>
+<p>FIR 分數-N 迴路對 VCO 相位施加的一階高通和傳統迴路相同——只是轉角寬得多。對於
+$H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$，把 VCO 計時-jitter PSD 對 $|H_{\mathrm{hp}}|^2$
+積分，得到規格 §3 的通用結果：</p>
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+<p>取平方根，並代入 $f_c=f_{c,\mathrm{firfn}}\approx f_{\mathrm{ref}}/4$ 與一階高通常數
+$c_{\mathrm{firfn}}=1/\sqrt{16\pi}\approx0.141$，得到這個架構的主結果：</p>
+$$ \boxed{\;\sigma_{\mathrm{PLL,VCO,firfn}} = K_{\mathrm{firfn}}\,\sigma_{\mathrm{VCO,c2c}},\qquad
+   K_{\mathrm{firfn}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{ref}}/4}}
+   = 0.141\sqrt{\frac{f_0}{f_{\mathrm{ref}}/4}} = 1.26\;} $$
+<p>於標準工作點 $f_0=20$ GHz、$f_{\mathrm{ref}}=1$ GHz（$\Rightarrow f_{\mathrm{ref}}/4=250$
+MHz）。這是<b>七種中最低的 $K$</b>——FIR 並沒有改變 $\sqrt{f_0/f_c}$ 的縮放定律，
+只是把 $f_c$ 推到任何架構所能達到的最寬值。</p>
+
+<div class="warnbox">
+  <span class="callout-t">這個數字要誠實看待</span>
+  $K=1.26$ 是建立在標準的 $f_{\mathrm{ref}}=1$ GHz 之上，使 $f_{\mathrm{ref}}/4=250$ MHz——一個
+  <em>不切實際地寬</em>的迴路頻寬，會美化分數。在論文的<b>原生</b>
+  2.4-GHz / 22.6-MHz 工作點下，$f_{\mathrm{ref}}/4=5.7$ MHz、$K\approx2.9$——落在 MDLL 與
+  注入鎖定 PLL 之間。重點不是 FIR 分數-N 普遍快 11 倍；而是它<em>解鎖</em>了一個分數-N
+  平常禁止的頻寬（$f_{\mathrm{ref}}$ 的一個固定比例）。它的排名會隨 $f_{\mathrm{ref}}$ 升降。
+</div>
+
+<h2>§4 — 加入輸入雜訊：最佳頻寬形式</h2>
+<p>重新開啟輸入雜訊那一側。總輸出 jitter 是 VCO 項（隨頻寬以 $\propto f_{\mathrm{BW}}^{-1/2}$
+下降）、輸入項（隨 $\propto\sqrt{f_{\mathrm{BW}}}$ 上升——較寬的低通會放入更多 PFD/CP/參考/
+除頻器雜訊）以及一個底層，三者的不相關和。寫成 $\sigma_{\mathrm{VCO}}^2=A/f_{\mathrm{BW}}$，
+其中 $A=\tfrac{1}{16\pi}f_0\sigma_{\mathrm{VCO,c2c}}^2$，且 $\sigma_{\mathrm{in}}^2=B\,f_{\mathrm{BW}}$，
+FIR 分數-N PLL 相對於傳統基準改變了兩件事：FIR（搭配 master–slave 取樣濾波器）以增益
+$G_{\mathrm{FIR}}$ 抑制輸入/ΔΣ 側（$B\to B/G_{\mathrm{FIR}}$，讓頻寬得以上升），且留下一個
+由 FIR 抑制量所設定的殘餘 ΔΣ 底層。因此最佳頻寬形式為</p>
+$$ \boxed{\;\sigma_{\mathrm{total,min,firfn}} \approx
+   \sqrt{\;\frac{A}{f_{\mathrm{BW}}} + \frac{B}{G_{\mathrm{FIR}}}\,f_{\mathrm{BW}}
+   + \big(\sigma_{\Delta\Sigma}\,10^{-\mathrm{Rej}/20}\big)^2\;}\;} \;=\; F_{\mathrm{firfn}}. $$
+<p>殘餘 ΔΣ 底層 $\sigma_{\Delta\Sigma}\,10^{-\mathrm{Rej}/20}$ 隨 FIR 抑制量以 <b>1:1</b>
+下降：每 20 dB 的抑制量就把底層除以十。使其最小化的頻寬落在
+$f_{\mathrm{BW}}\approx f_{\mathrm{ref}}/7$ 附近。低於 ≈50 dB 時 ΔΣ 殘量主導寬頻輸出；
+超過 ≈60 dB 之後 VCO 項就接手，再多的抑制量也買不到什麼——這正是為什麼論文那個
+35-tap、經過仔細加權的設計鎖定 62 dB，恰好落在轉折處。</p>
+
+<h2>§5 — 結果</h2>
+<div class="key">
+  <span class="callout-t">結果 — FIR 分數-N PLL</span>
+  <p style="margin:.3em 0 0">FIR 在不濾掉 VCO 的情況下移除了分數-N 的 ΔΣ 頻寬上限，於是
+  VCO 抑制轉角達到 $f_{c,\mathrm{firfn}}\approx f_{\mathrm{ref}}/4$——是所有架構中最寬的。
+  透過不變的 $\sqrt{f_0/f_c}$ 主定律，</p>
+  $$ K_{\mathrm{firfn}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{ref}}/4}} \approx 1.26
+     \quad(\text{canonical; }\approx2.9\text{ at the paper's native }f_{\mathrm{ref}}=22.6\text{ MHz}). $$
+  <p style="margin:.4em 0 0">重新開啟輸入雜訊後，$\sigma_{\mathrm{total,min,firfn}} =
+  \sqrt{A/f_{\mathrm{BW}}+(B/G_{\mathrm{FIR}})f_{\mathrm{BW}}+(\sigma_{\Delta\Sigma}10^{-\mathrm{Rej}/20})^2}$，
+  其中殘餘 ΔΣ 底層隨 FIR 抑制量以 1:1 下降。</p>
+</div>
+
+<div id="firTrap" class="chart"></div>
+<p class="figcap">分數-N 的頻寬陷阱，以及 FIR 如何逃脫它。VCO 雜訊 jitter
+（灰）隨迴路頻寬下降；殘餘 ΔΣ 底層（紅，$\sqrt{\mathrm{floor2}}$）是平的，因為
+FIR 已把它釘在低 62 dB 處；總量（萊姆綠）是兩者隨頻寬的不相關和，並在遠右側維持
+偏低，那裡寬轉角把 VCO 雜訊壓垮。頻寬軸為對數，jitter 以 fs 為單位。
+<code>PLL.totalJitterCurve('firfn',{})</code>。</p>
+
+<p style="margin-top:1.6em">關於概念與比較性的處理——實作面（XOR 相位偵測器、
+電阻加權 tap、延遲線功耗、雜散）以及它和其他寬頻寬架構如何相比——見
+<a href="09-fir-fractional-n.zh.html">深入剖析</a>。每一條方程式與完整的模擬引擎都彙整於
+<a href="13-appendix.zh.html">附錄</a>。</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+  var c = PLL.totalJitterCurve('firfn', {});
+  var floorFs = Math.sqrt(c.floor2) * 1e15;
+  PLLCharts.plot('firTrap', [
+    { x: c.fBW.map(function (v) { return v / 1e6; }),
+      y: c.vco.map(function (v) { return v * 1e15; }),
+      name: 'VCO jitter (falls)', mode: 'lines', line: { color: C.conv, width: 2 } },
+    { x: c.fBW.map(function (v) { return v / 1e6; }),
+      y: c.fBW.map(function () { return floorFs; }),
+      name: 'ΔΣ floor (√floor2, 62-dB FIR)', mode: 'lines', line: { color: '#ff6b6b', width: 2, dash: 'dot' } },
+    { x: c.fBW.map(function (v) { return v / 1e6; }),
+      y: c.total.map(function (v) { return v * 1e15; }),
+      name: 'total vs BW', mode: 'lines', line: { color: C.firfn, width: 2.6 } }
+  ], { x: { type: 'log', title: 'Loop bandwidth (MHz)' }, y: { title: 'jitter (fs)' }, legendH: true });
+})();
+</script>
+</body>
+</html>

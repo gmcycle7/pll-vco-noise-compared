@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Step-by-step derivation of the fast phase-error correction / switched-loop-filter PLL: from the free-running VCO to the effective corner (1+β)f_BW, the boxed K_fpec, and the optimum-bandwidth form.">
+<link rel="icon" href="favicon.svg">
+<title>Fast Phase-Error Correction / Switched-Loop-Filter PLL — Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="18">
+
+<div class="crumb">Derivation · Fast Phase-Error Correction / Switched-Loop-Filter PLL</div>
+<h1>Fast Phase-Error Correction PLL — derived in order</h1>
+<p class="subtitle">The pure mathematics, in sequence: start from the free-running VCO random walk,
+push the effective high-pass corner from $f_{\mathrm{BW}}$ to $(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$
+during a loop-driven fast correction, integrate to the boxed jitter ratio $K_{\mathrm{fpec}}$, then
+re-open input noise to get the optimum-bandwidth form $F_{\mathrm{fpec}}$. Every symbol and number is
+the canonical one.</p>
+
+<h2>§1 Start: the free-running VCO</h2>
+<p>Every architecture on this site is built on the same spine. A free-running VCO accumulates phase as a
+random walk (white-FM): the per-cycle absolute period jitter is set by the cycle-to-cycle jitter through</p>
+$$ \sigma_{T} = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>The variance added per VCO cycle is $\sigma_T^2$, so the random-walk <strong>diffusion rate</strong> is</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>This makes the one-sided timing-jitter PSD, and hence the phase-noise PSD, fall as $1/f^2$:</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\,S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+<p>That $-20$ dB/dec line is the canonical free-running spectrum, and its <em>entire</em> level is fixed
+by the single number $\sigma_{\mathrm{VCO,c2c}}$. This spine is identical on every architecture page; it is
+established in detail on <a href="01-jitter-definitions.html">Pages 1&ndash;2</a>. The architecture's only
+job is to high-pass this line with some effective corner $f_c$ &mdash; that is what the rest of this page derives.</p>
+
+<h2>§2 The switched-filter mechanism &rarr; the effective corner $f_c$</h2>
+<p>A conventional loop has one fixed loop-filter $R$/$C$, so one bandwidth $f_{\mathrm{BW}}$ sets both the
+correction speed and the steady-state noise. The fast phase-error correction (FPEC) / switched-loop-filter
+PLL <strong>decouples</strong> the two by running two effective regimes. When a phase-error detector flags a
+large error, the loop filter is switched (smaller $R$, paralleled $C$, or a parallel fast-charge branch) so
+the effective bandwidth jumps; once the error is nulled, the filter collapses back to the narrow, low-noise
+configuration. Crucially this is <strong>loop-driven</strong>: an internal detector reacts to a measured
+phase error and reconfigures the existing feedback path (PFD &rarr; charge pump &rarr; switched loop filter
+&rarr; VCO). It is faster negative feedback, <em>not</em> an external injection onto the oscillator node.</p>
+
+<p>The VCO sees the loop as a first-order high-pass on its phase, with corner equal to the active loop
+bandwidth. During the correction window the active bandwidth is the wide value</p>
+$$ f_{c,\mathrm{fpec}} = (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}, $$
+<p>where $\beta_{\mathrm{fpec}}$ is the effective-bandwidth boost of the fast branch. The first-order
+high-pass transfer the VCO phase experiences is</p>
+$$ H_{\mathrm{hp}}(f) = \frac{j f/f_c}{1 + j f/f_c},\qquad f_c = f_{c,\mathrm{fpec}} = (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}. $$
+<p>With the site default $\beta_{\mathrm{fpec}}=4$ this is $f_c = 5\,f_{\mathrm{BW}}$. At the canonical
+operating point $f_0=20\ \mathrm{GHz}$, $f_{\mathrm{ref}}=1\ \mathrm{GHz}$, $N=20$,
+$f_{\mathrm{BW}}=2\ \mathrm{MHz}$, the suppression corner moves from $2\ \mathrm{MHz}$ to</p>
+$$ (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}} = 5 \cdot 2\ \mathrm{MHz} = 10\ \mathrm{MHz}. $$
+<p>The constant of the law is unchanged from the conventional loop: $f_{c,\mathrm{fpec}}$ is still a
+first-order high-pass corner, so the same first-order-high-pass constant $c=1/\sqrt{16\pi}\approx 0.141$
+applies. FPEC moves the corner, not the law.</p>
+
+<h2>§3 Integrate to the jitter ratio</h2>
+<p>The output VCO-jitter variance is the high-passed VCO timing PSD integrated over all offsets. With the
+first-order high-pass of &sect;2,</p>
+$$ \sigma_{\mathrm{PLL,VCO}}^2 = \int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   = \frac{D}{8\pi f_c} = \frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+<p>Taking the square root gives the master form, with the architecture entering only through $f_c$:</p>
+$$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},\qquad
+   K_{\mathrm{arch}} = c_{\mathrm{arch}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}},\qquad
+   c_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\approx 0.141. $$
+<p>Substituting $f_{c,\mathrm{fpec}} = (1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$ gives the master result
+for this architecture:</p>
+
+<div class="key">
+  <span class="callout-t">Master result &mdash; FPEC / switched-loop-filter</span>
+  $$ \boxed{\;K_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}}}
+     = 0.141\sqrt{\frac{20\ \mathrm{GHz}}{5\cdot 2\ \mathrm{MHz}}} = 0.141\sqrt{\frac{20\ \mathrm{GHz}}{10\ \mathrm{MHz}}} \approx 6.31\;} $$
+  <p style="margin:.4em 0 0">That is $0.45\times$ the conventional
+  $K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}\approx 14.1$ &mdash; the same $\sqrt{f_0/f_c}$ scaling,
+  with the corner pushed from $2\ \mathrm{MHz}$ to $10\ \mathrm{MHz}$ by the fast correction.</p>
+</div>
+
+<h2>§4 With input noise: the optimum-bandwidth form</h2>
+<p>So far this is VCO noise only. Re-opening input noise (PFD / CP / reference / divider), the total output
+jitter is an uncorrelated sum of a VCO term that <em>falls</em> with bandwidth and an input term that
+<em>rises</em> with it:</p>
+$$ \sigma_{\mathrm{total}}^2 = \sigma_{\mathrm{PLL,VCO}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{in}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{floor}}^2,
+   \qquad \sigma_{\mathrm{VCO}}^2 = \frac{A}{f_{\mathrm{BW}}},\quad \sigma_{\mathrm{in}}^2 = B\,f_{\mathrm{BW}}. $$
+<p>FPEC's fast correction widens the effective VCO-suppression corner by $(1+\beta_{\mathrm{fpec}})$, which
+in the coefficient language means the VCO numerator is reduced:</p>
+$$ A \;\to\; \frac{A}{1+\beta_{\mathrm{fpec}}}. $$
+<p>This is a <strong>partial direct VCO-suppression</strong> change &mdash; it lowers $A$ (like AFPLL),
+it does not lower the input-referred coefficient $B$ (unlike SSPLL). Minimizing the generic geometric-mean
+form $\sigma_{\mathrm{total,min}}=\sqrt2\,(AB)^{1/4}$ with $A\to A/(1+\beta_{\mathrm{fpec}})$ gives the
+optimum-bandwidth result for this architecture:</p>
+
+<div class="note">
+  <span class="callout-t">Optimum-bandwidth form &mdash; FPEC</span>
+  $$ f_{\mathrm{BW,opt}} = \sqrt{\frac{A/(1+\beta_{\mathrm{fpec}})}{B}},\qquad
+     \boxed{\;F_{\mathrm{fpec}} = \sqrt2\left(\frac{AB}{1+\beta_{\mathrm{fpec}}}\right)^{1/4}\;} $$
+  <p style="margin:.4em 0 0">i.e. the conventional optimum $\sqrt2\,(AB)^{1/4}$ scaled down by
+  $(1+\beta_{\mathrm{fpec}})^{1/4}$. The structural sibling is AFPLL ($AB/(1+A_{\mathrm{ff}})$); here the
+  factor is $1+\beta_{\mathrm{fpec}}$.</p>
+</div>
+
+<h2>§5 Result</h2>
+<div class="key">
+  <span class="callout-t">Result</span>
+  <p style="margin:.2em 0 0">The fast / switched correction transiently widens the effective VCO-suppression
+  corner to $(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}$, decoupling correction speed from steady-state noise
+  bandwidth. The headline number is</p>
+  $$ K_{\mathrm{fpec}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+\beta_{\mathrm{fpec}})\,f_{\mathrm{BW}}}} \approx 6.31,
+     \qquad F_{\mathrm{fpec}} = \sqrt2\left(\frac{AB}{1+\beta_{\mathrm{fpec}}}\right)^{1/4}. $$
+  <p style="margin:.4em 0 0">The penalty is the correction transient / switched-filter glitch: widening then
+  collapsing the loop is itself a disturbance, and switching the $R$/$C$ injects charge onto the control node.
+  Because the correction is loop-driven and transient, the gain is greatest where errors are large and
+  frequent (startup, hops, fractional-$N$ patterns), while the steady-state floor stays set by the quiet
+  narrow filter.</p>
+</div>
+
+<p>The chart overlays the FPEC output phase noise against the conventional baseline at the canonical point,
+both pulled from the engine. The wider correction corner pushes the offset where the high-passed VCO $1/f^2$
+tail re-emerges out by the factor $(1+\beta_{\mathrm{fpec}})=5$, from $2\ \mathrm{MHz}$ to $10\ \mathrm{MHz}$.</p>
+
+<div id="fpPN" class="chart"></div>
+<p class="figcap">Output phase noise <code>PLL.phaseNoise('fpec',{})</code> vs
+<code>PLL.phaseNoise('conv',{})</code> at $f_0=20\ \mathrm{GHz}$, $N=20$, $f_{\mathrm{BW}}=2\ \mathrm{MHz}$.
+The dashed marker is the conventional corner $f_{\mathrm{BW}}=2\ \mathrm{MHz}$; the dotted marker is the
+widened correction corner $(1+\beta_{\mathrm{fpec}})f_{\mathrm{BW}}=10\ \mathrm{MHz}$. The grey dashed curve
+is the free-running VCO $1/f^2$ reference (<code>.free</code>).</p>
+
+<p>For the conceptual and comparative treatment &mdash; the two-regime mechanism, the settling transient, the
+penalty ledger, and why FPEC is loop-driven rather than injection locking &mdash; see the
+<a href="06-fpec.html">fast phase-error correction deep dive</a>. Every equation and the full simulation
+engine are collected in the <a href="13-appendix.html">appendix</a>.</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+  var p = {};                                   // canonical defaults: f0=20G, fref=1G, N=20, fBW=2M
+
+  var pnF = PLL.phaseNoise('fpec', p);
+  var pnC = PLL.phaseNoise('conv', p);
+  var fBW   = PLL.fcArch('conv', p);            // 2 MHz
+  var fcFpec = PLL.fcArch('fpec', p);           // (1+beta)*fBW = 10 MHz
+
+  PLLCharts.plot('fpPN', [
+    { x: pnC.f, y: pnC.free, mode:'lines', name:'free-running VCO',
+      line:{ color:'#5c6b7a', width:1.3, dash:'dash' } },
+    { x: pnC.f, y: pnC.L, mode:'lines', name:'Conventional',
+      line:{ color:C.conv, width:2.4 } },
+    { x: pnF.f, y: pnF.L, mode:'lines', name:'FPEC (switched filter)',
+      line:{ color:C.fpec, width:2.4 } }
+  ], {
+    x:{ type:'log', title:'offset frequency f (Hz)' },
+    y:{ title:'L(f) (dBc/Hz)' },
+    legendH:true,
+    shapes:[ PLLCharts.vline(fBW, C.conv, 'dash'), PLLCharts.vline(fcFpec, C.fpec, 'dot') ],
+    annotations:[
+      PLLCharts.ann(fBW, 0.06, 'f_BW = 2 MHz', C.conv),
+      PLLCharts.ann(fcFpec, 0.16, '(1+β)f_BW = 10 MHz', C.fpec)
+    ]
+  });
+})();
+</script>
+</body>
+</html>

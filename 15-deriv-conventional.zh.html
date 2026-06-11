@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="逐步推導傳統電荷泵 PLL 的 VCO 抖動公式：從自由運行 VCO 的隨機漫步，經迴路高通，得到 K_conv = 0.141*sqrt(f0/f_BW)，並導出最佳頻寬形式。">
+<link rel="icon" href="favicon.svg">
+<title>傳統 PLL — 推導 | 七種 PLL 架構</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="15" data-lang="zh">
+
+<div class="crumb">推導 · 傳統 PLL</div>
+<h1>傳統 PLL — 依序逐行的推導</h1>
+<p class="subtitle">這是純粹的數學，逐行推導：從自由運行
+VCO 的隨機漫步 random walk 出發，對 VCO 相位施加迴路的高通 high-pass，積分得到殘餘抖動，並框出
+主結果 $K_{\mathrm{conv}}=0.141\sqrt{f_0/f_{\mathrm{BW}}}=\mathbf{14.1}$，於標準
+$20\text{-GHz}$ 工作點上。接著我們重新納入輸入雜訊，並對頻寬取最小值。</p>
+
+<div class="note">
+  <span class="callout-t">全頁所採用的工作點</span>
+  <p style="margin:.2em 0 0">$f_0 = 20\ \mathrm{GHz}$、$f_{\mathrm{ref}} = 1\ \mathrm{GHz}$、
+  $N = f_{\mathrm{out}}/f_{\mathrm{ref}} = 20$、$f_{\mathrm{BW}} = 2\ \mathrm{MHz}$、
+  $\sigma_{\mathrm{VCO,c2c}} = 30\ \mathrm{fs}$。</p>
+</div>
+
+<h2>1. 起點：自由運行的 VCO</h2>
+<p>這是每一頁共用的主軸（第
+<a href="01-jitter-definitions.html">1</a>&ndash;<a href="02-c2c-to-phase-noise.html">2</a> 頁）。
+自由運行的 VCO 以維納過程（Wiener process）累積時序誤差：每週期（絕對週期）抖動
+是週期間步階的一半，</p>
+
+$$ \sigma_{T} = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt 2}, $$
+
+<p>因此每個 VCO 週期所增加的變異數為 $\sigma_T^2$，而<strong>擴散率</strong>為</p>
+
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+
+<p>自由運行 VCO 的單邊時序抖動與相位雜訊 PSD 可直接推得：</p>
+
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2\,S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+
+<p>這就是標準的 $1/f^2$ 線（$-20\ \mathrm{dB/dec}$）。<strong>整條 VCO 相位雜訊線都由
+單一數字 $\sigma_{\mathrm{VCO,c2c}}$ 所決定。</strong>以下所有內容都是迴路對這一條線所做的事。</p>
+
+<h2>2. 迴路轉移函數與有效轉折頻率 $f_c$</h2>
+<p>電荷泵 PLL 在 VCO 周圍閉合一個開迴路增益為 $L(s)$ 的迴路（具主導積分器）。
+VCO 將其相位注入迴路<em>內部</em>；迴路透過分頻器感測並加以修正，
+但只能以其所能反應的速度進行。因此 VCO 看到的是<strong>高通 high-pass</strong></p>
+
+$$ H_{\mathrm{VCO}}(s) = \frac{1}{1+L(s)} \approx \frac{s}{s+\omega_{\mathrm{BW}}},
+   \qquad \omega_{\mathrm{BW}} = 2\pi f_{\mathrm{BW}}. $$
+
+<p>低於 $f_{\mathrm{BW}}$ 的偏移會被追蹤消除；高於 $f_{\mathrm{BW}}$ 的偏移則直接通過至
+輸出端。因此 VCO 相位雜訊的有效高通轉折頻率就是迴路頻寬：</p>
+
+$$ \boxed{\;f_{c,\mathrm{conv}} = f_{\mathrm{BW}}\;} $$
+
+<div class="key">
+  <span class="callout-t">一個旋鈕，兩個方向</span>
+  <p style="margin:.2em 0 0">互補的低通 $H_{\mathrm{in}}(s)=N\,L(s)/(1+L(s))$ 共用
+  <em>同一個</em>轉折頻率 corner $f_{\mathrm{BW}}$，所以加寬迴路會抑制更多 VCO 雜訊，但也引入更多
+  參考／PFD／電荷泵雜訊。傳統迴路只有這一個轉折頻率可移動&mdash;&mdash;
+  這正是其他每一種架構都為了打破它而設計的限制。</p>
+</div>
+
+<h2>3. 積分得到抖動比值</h2>
+<p>以偏移頻率寫出一階高通，其轉折頻率為 $f_c$，</p>
+
+$$ H_{\mathrm{hp}}(f) = \frac{jf/f_c}{1+jf/f_c}
+   \;\Longrightarrow\; |H_{\mathrm{hp}}(f)|^2 = \frac{f^2}{f^2+f_c^2}. $$
+
+<p>殘餘的輸出 VCO 抖動變異數，就是自由運行的時序頻譜經此高通整形後的結果：</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2 = \int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   = \int_0^\infty \frac{f^2}{f^2+f_c^2}\cdot\frac{D}{(2\pi f)^2}\,df . $$
+
+<p>高通帶來的 $f^2$ 恰好抵消了 $S_{x,\mathrm{VCO}}$ 分母中的 $f^2$，留下一個
+有限、收斂、且由 $f_c$ 附近那個十倍頻程所主導的被積函數：</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2 = \frac{D}{(2\pi)^2}\int_0^\infty \frac{df}{f^2+f_c^2}
+   = \frac{D}{(2\pi)^2}\cdot\frac{1}{f_c^2}\int_0^\infty \frac{df}{1+(f/f_c)^2}. $$
+
+<p>標準積分 $\displaystyle\int_0^\infty \frac{df}{1+(f/f_c)^2} = f_c\cdot\frac{\pi}{2}$，所以</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2 = \frac{D}{(2\pi)^2}\cdot\frac{1}{f_c^2}\cdot f_c\frac{\pi}{2}
+   = \frac{D}{8\pi f_c} = \frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}, $$
+
+<p>其中使用了 $D=\tfrac12\sigma_{\mathrm{VCO,c2c}}^2 f_0$。取平方根並代入
+$f_c = f_{\mathrm{BW}}$，即可得到本架構框出的主結果：</p>
+
+<div class="key">
+  <span class="callout-t">主結果&mdash;&mdash;傳統 PLL</span>
+  $$ \boxed{\;\sigma_{\mathrm{PLL,VCO,conv}} = K_{\mathrm{conv}}\,\sigma_{\mathrm{VCO,c2c}},
+     \qquad K_{\mathrm{conv}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}
+     = 0.141\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}\;} $$
+  <p style="margin:.4em 0 0">在標準工作點上，</p>
+  $$ K_{\mathrm{conv}} = 0.141\sqrt{\frac{20\times10^9}{2\times10^6}}
+     = 0.141\sqrt{10^4} = \mathbf{14.1}. $$
+</div>
+
+<p>常數 $c_{\mathrm{conv}}=1/\sqrt{16\pi}\approx0.141$ 是通用的一階高通常數；
+架構之間僅有轉折頻率 $f_{c,\mathrm{arch}}$ 改變。$K_{\mathrm{conv}}=14.1$
+是固定頻寬比較中作為 $1.00$ 基準的那一欄&mdash;&mdash;其他每一種架構的 $K$
+都是相對於它而報出的。</p>
+
+<h2>4. 納入輸入雜訊：最佳頻寬形式</h2>
+<p>真實迴路也會讓參考／PFD／電荷泵／分頻器雜訊通過互補的低通，
+所以加寬 $f_{\mathrm{BW}}$ 是以 VCO 雜訊換取輸入雜訊。把每一項對頻寬的依賴關係
+整理出來。由 &sect;3 可知 VCO 變異數以 $1/f_{\mathrm{BW}}$ 下降，</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2 = \frac{A}{f_{\mathrm{BW}}},\qquad
+   A = \frac{f_0\,\sigma_{\mathrm{VCO,c2c}}^2}{16\pi}, $$
+
+<p>而透過低通引入的輸入參考項，則以 $f_{\mathrm{BW}}$ 增長
+（$\sigma_{\mathrm{in}}\propto\sqrt{f_{\mathrm{BW}}}$）：</p>
+
+$$ \sigma_{\mathrm{in}}^2 = B\,f_{\mathrm{BW}}. $$
+
+<p>總輸出抖動為不相關的相加（含任何平坦地板 $\sigma_{\mathrm{floor}}$）：</p>
+
+$$ \sigma_{\mathrm{total}}^2(f_{\mathrm{BW}})
+   = \frac{A}{f_{\mathrm{BW}}} + B\,f_{\mathrm{BW}} + \sigma_{\mathrm{floor}}^2 . $$
+
+<p>令導數為零，對 $f_{\mathrm{BW}}$ 取最小值：</p>
+
+$$ \frac{d\sigma_{\mathrm{total}}^2}{df_{\mathrm{BW}}}
+   = -\frac{A}{f_{\mathrm{BW}}^2} + B = 0
+   \;\Longrightarrow\; f_{\mathrm{BW,opt}} = \sqrt{\frac{A}{B}}. $$
+
+<p>回代之後，兩項相等，最小值即為一個幾何平均：</p>
+
+$$ \boxed{\;\sigma_{\mathrm{total,min}} = F_{\mathrm{conv}}
+   = \sqrt{2}\,(AB)^{1/4} \;\propto\; (\sigma_{\mathrm{VCO,c2c}}\,\sigma_{\mathrm{in}})^{1/2}\;} $$
+
+<div class="warnbox">
+  <span class="callout-t">高頻陷阱（SPEC 導論 Eq. 4）</span>
+  <p style="margin:.2em 0 0">由於 $A\propto f_0$，當 $f_0$ 隨 $N$ 縮放時，要維持 VCO 貢獻
+  $A/f_{\mathrm{BW}}$ 不變，就必須將 $f_{\mathrm{BW}}$ 提高同樣的 $N$ 倍。但電荷泵迴路
+  每個參考邊緣只取樣一次，使頻寬上限被卡在 $f_{\mathrm{BW}}\lesssim f_{\mathrm{ref}}/20$。
+  在 $f_{\mathrm{ref}}=1\ \mathrm{GHz}$ 時，這個天花板是 $50\ \mathrm{MHz}$&mdash;&mdash;遠不及
+  $K\!\approx\!1$ 所要求的頻寬。傳統迴路無法在不支付這筆頻寬
+  稅的情況下加寬 $f_c$，而這正是促成本網站上其他每一種架構的原因。</p>
+</div>
+
+<h2>5. 結果</h2>
+<div class="key">
+  <span class="callout-t">結果</span>
+  <p style="margin:.2em 0 0">傳統電荷泵 PLL 對 VCO 相位施加一個一階高通，
+  其轉折頻率為 $f_{c,\mathrm{conv}}=f_{\mathrm{BW}}$，得到</p>
+  $$ K_{\mathrm{conv}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}
+     = 0.141\sqrt{\frac{f_0}{f_{\mathrm{BW}}}} = \mathbf{14.1} $$
+  <p style="margin:.4em 0 0">於標準的 $20\text{-GHz}$、$2\text{-MHz}$ 工作點上&mdash;&mdash;這是
+  其他每一個 $K_{\mathrm{arch}}$ 衡量的基準。納入輸入雜訊後，它在
+  $f_{\mathrm{BW,opt}}=\sqrt{A/B}$ 處取得最小值 $F_{\mathrm{conv}}=\sqrt{2}\,(AB)^{1/4}$。</p>
+</div>
+
+<div id="convPN" class="chart"></div>
+<p class="figcap">傳統迴路的輸出相位雜訊 $\mathcal{L}(f)$
+（引擎：<code>PLL.phaseNoise('conv',{})</code>，即 <code>.L</code> 軌跡）與自由運行 VCO
+$1/f^2$ 線（<code>.free</code>）的對比，log&ndash;log 座標。在 $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ 轉折頻率以下，
+高通將 VCO 軌跡截斷至被抑制的帶內地板；在其之上，輸出重新回到
+自由運行的 $-20\ \mathrm{dB/dec}$ 線。虛線標記為迴路頻寬 loop bandwidth 轉折點 $f_{\mathrm{BW}}$，
+在此處它<em>就是</em>有效的 VCO 抑制轉折點 $f_{c,\mathrm{conv}}$。</p>
+
+<p>繼續閱讀<a href="03-conventional-pll.zh.html">傳統 PLL 深入探討</a>中的概念性說明，
+或在<a href="13-appendix.zh.html">附錄</a>中查看每一條方程式與完整引擎。</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function () {
+  var C = PLL.COLORS;
+
+  // convPN: output phase noise vs free-running VCO, log-x, mark f_BW.
+  var pn = PLL.phaseNoise('conv', {});
+  var traces = [
+    {
+      x: pn.f, y: pn.free, mode: 'lines', name: 'free-running VCO (1/f²)',
+      line: { color: PLLCharts.DIM, width: 1.6, dash: 'dot' }
+    },
+    {
+      x: pn.f, y: pn.L, mode: 'lines', name: 'conventional PLL output',
+      line: { color: C.conv, width: 2.4 }
+    }
+  ];
+  PLLCharts.plot('convPN', traces, {
+    x: { type: 'log', title: 'offset frequency  f  [Hz]' },
+    y: { title: 'L(f)  [dBc/Hz]' },
+    legendH: true,
+    shapes: [PLLCharts.vline(2e6, C.conv)],
+    annotations: [PLLCharts.ann(2e6, 0.06, 'f_BW = f_c = 2 MHz', C.conv)]
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Step-by-step derivation of the AFPLL / analog feedforward PLL VCO-jitter ratio, from the free-running VCO to the optimum-bandwidth form.">
+<link rel="icon" href="favicon.svg">
+<title>AFPLL / Analog Feedforward PLL — Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="17">
+
+<!-- CONTENT -->
+<div class="crumb">Derivation · AFPLL</div>
+<h1>AFPLL — the derivation, in order</h1>
+<p class="subtitle">Pure mathematics, derived step by step: start at the free-running VCO, add the
+analog feedforward path, find the effective suppression corner $f_{c,\mathrm{afpll}}=(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$,
+substitute into the master formula for the boxed jitter ratio $K_{\mathrm{afpll}}$, then re-open
+input noise for the optimum-bandwidth form $F_{\mathrm{afpll}}$.</p>
+
+<h2>§1 · Start: the free-running VCO</h2>
+<p>Every architecture on this site shares one starting point. The free-running VCO accumulates phase
+like a random walk (white-FM model): the timing-jitter variance added per cycle is $\sigma_T^2$, and
+the per-period jitter is fixed to the cycle-to-cycle number by</p>
+$$ \sigma_{T} = \frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}. $$
+<p>The diffusion rate of the random walk is therefore</p>
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+<p>The one-sided timing-jitter PSD and the corresponding phase-noise PSD follow directly (see
+<a href="01-jitter-definitions.html">Pages 1&ndash;2</a> for the full construction):</p>
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2 S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+<p>This is the canonical $1/f^2$ line (&minus;20 dB/dec). The entire VCO phase-noise line is fixed by
+the single number $\sigma_{\mathrm{VCO,c2c}}$ &mdash; nothing else enters it.</p>
+
+<h2>§2 · The feedforward mechanism &rarr; the effective corner $f_{c,\mathrm{afpll}}$</h2>
+<p>A conventional loop closes its VCO high-pass corner at the loop bandwidth: $f_{c,\mathrm{conv}}=f_{\mathrm{BW}}$,
+and that bandwidth is capped by closed-loop stability and by the input noise a wider loop admits.
+AFPLL adds a second, <em>feedforward</em> path: a scaled, broadband copy of the detected phase error
+is injected as a correction <strong>directly ahead of the VCO control node</strong>, before the
+integrating loop filter. Because this path does not run around the integrating pole, it supplies extra
+loop gain at offsets <em>above</em> $f_{\mathrm{BW}}$ <strong>without</strong> rotating the open-loop
+phase toward instability &mdash; there is no closed-loop stability penalty for the added gain.</p>
+<p>With a feedforward correction factor $A_{\mathrm{ff}}$, the suppression that the conventional loop
+applied up to $f_{\mathrm{BW}}$ is extended by the factor $1+A_{\mathrm{ff}}$. The VCO transfer is
+still a first-order high-pass</p>
+$$ H_{\mathrm{hp}}(f) = \frac{jf/f_c}{1+jf/f_c}, $$
+<p>but with its corner pushed outward, so the effective VCO-suppression corner is</p>
+$$ \boxed{\;f_{c,\mathrm{afpll}} = (1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}\;}. $$
+<p>At the default $A_{\mathrm{ff}}=3$ this is $4\,f_{\mathrm{BW}}$. At the canonical operating point
+($f_{\mathrm{BW}}=2\ \mathrm{MHz}$) the corner moves from $2\ \mathrm{MHz}$ out to
+$(1{+}3)\times 2 = 8\ \mathrm{MHz}$.</p>
+
+<h2>§3 · Integrate to the jitter ratio</h2>
+<p>The output VCO-jitter variance is the free-running PSD shaped by the high-pass $|H_{\mathrm{hp}}|^2$
+and integrated over all offsets. For the first-order high-pass with corner $f_c$, the master integral
+of §3 of the spec evaluates in closed form:</p>
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+<p>Taking the square root gives the master formula, with the architecture entering only through
+$f_{c,\mathrm{arch}}$:</p>
+$$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+   \qquad K_{\mathrm{arch}} = c_{\mathrm{arch}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}. $$
+<p>AFPLL is a first-order-high-pass architecture, so it keeps the constant
+$c_{\mathrm{afpll}}=\tfrac{1}{\sqrt{16\pi}}\approx0.141$ and substitutes
+$f_{c,\mathrm{afpll}}=(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$:</p>
+$$ K_{\mathrm{afpll}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}}
+   = \frac{K_{\mathrm{conv}}}{\sqrt{1+A_{\mathrm{ff}}}}. $$
+<p>Evaluating at the canonical point ($f_0=20\ \mathrm{GHz}$, $f_{\mathrm{BW}}=2\ \mathrm{MHz}$,
+$A_{\mathrm{ff}}=3$, so $f_{c,\mathrm{afpll}}=8\ \mathrm{MHz}$):</p>
+<div class="key">
+  <span class="callout-t">Master result for AFPLL</span>
+  $$ \boxed{\;K_{\mathrm{afpll}} = 0.141\sqrt{\frac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}}
+     = 0.141\sqrt{\frac{20\ \mathrm{GHz}}{4\times 2\ \mathrm{MHz}}} = \frac{14.1}{\sqrt 4} = 7.05\;}$$
+</div>
+<p>This is exactly <strong>half</strong> of $K_{\mathrm{conv}}\approx 14.1$. The square root is why
+$A_{\mathrm{ff}}=3$ buys a factor of two and not four: VCO jitter scales as $f_c^{-1/2}$, so each
+quadrupling of the corner buys only $\sqrt 4 = 2$ in RMS.</p>
+
+<h2>§4 · With input noise: the optimum-bandwidth form</h2>
+<p>Re-opening input noise, the total output jitter is the uncorrelated sum of a VCO term that
+<em>decreases</em> with bandwidth and an input term that <em>increases</em> with it:</p>
+$$ \sigma_{\mathrm{total}}^2 = \sigma_{\mathrm{PLL,VCO}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{in}}^2(f_{\mathrm{BW}})
+   = \frac{A}{f_{\mathrm{BW}}} + B\,f_{\mathrm{BW}}. $$
+<p>For the conventional baseline, $A$ collects the VCO coefficient and $B$ the input-noise
+coefficient; minimizing over $f_{\mathrm{BW}}$ gives $f_{\mathrm{BW,opt}}=\sqrt{A/B}$ and the
+geometric-mean floor $\sigma_{\mathrm{total,min}}=\sqrt2\,(AB)^{1/4}$. AFPLL extends the VCO
+suppression corner by $1+A_{\mathrm{ff}}$, which reduces the VCO coefficient:</p>
+$$ A \;\to\; \frac{A}{1+A_{\mathrm{ff}}}. $$
+<p>Carrying this through the same minimization yields the AFPLL optimum-bandwidth form:</p>
+$$ \boxed{\;F_{\mathrm{afpll}} = \sqrt{2}\,\Big(\frac{AB}{1+A_{\mathrm{ff}}}\Big)^{1/4}\;}$$
+<p>This is a genuine but modest <strong>direct</strong> VCO-noise reduction (the $A$-term shrinks,
+unlike SSPLL which only touches $B$), with the same fourth-root softness as the baseline: the
+$1{+}A_{\mathrm{ff}}$ factor enters under a fourth root, so even $A_{\mathrm{ff}}=3$ improves the
+floor by only $4^{1/4}=\sqrt2$. The reduction is in practice limited by feedforward gain and delay
+matching &mdash; any mismatch erodes the effective $A_{\mathrm{ff}}$, and in the fully band-limited
+limit $A_{\mathrm{ff}}\to 0$ and AFPLL degenerates back to the conventional corner.</p>
+
+<h2>§5 · Result</h2>
+<div class="key">
+  <span class="callout-t">Result</span>
+  <p style="margin:.2em 0 0">AFPLL keeps the $\tfrac{1}{\sqrt{16\pi}}\approx0.141$ constant and the
+  $\sqrt{f_0/f_c}$ law of the spine; it only moves the corner from $f_{\mathrm{BW}}$ to
+  $(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}$:</p>
+  $$ K_{\mathrm{afpll}} = 0.141\sqrt{\frac{f_0}{(1+A_{\mathrm{ff}})\,f_{\mathrm{BW}}}} = 7.05,
+     \qquad F_{\mathrm{afpll}} = \sqrt{2}\,\Big(\frac{AB}{1+A_{\mathrm{ff}}}\Big)^{1/4}. $$
+  <p style="margin:.4em 0 0">At the canonical point this is half the conventional VCO jitter.</p>
+</div>
+
+<div id="afPN" class="chart"></div>
+<p class="figcap">Output phase noise, AFPLL vs Conventional, from <code>PLL.phaseNoise('afpll',{})</code>
+and <code>PLL.phaseNoise('conv',{})</code> at the canonical point. The free-running VCO ($1/f^2$) is
+shown dashed. AFPLL's VCO suppression corner is pushed from $f_{\mathrm{BW}}=2\ \mathrm{MHz}$ out to
+$(1{+}A_{\mathrm{ff}})f_{\mathrm{BW}}=8\ \mathrm{MHz}$ (dotted markers), holding the suppressed floor
+across the intervening decade and so cutting the integrated VCO jitter by $\sqrt{1+A_{\mathrm{ff}}}=2$.</p>
+
+<p>For the conceptual and comparative treatment of this architecture, see the
+<a href="05-afpll.html">AFPLL deep dive</a>; for the full equation and code reference, see the
+<a href="13-appendix.html">appendix</a>.</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+
+  var pnA = PLL.phaseNoise('afpll', {});
+  var pnC = PLL.phaseNoise('conv', {});
+  var fBW  = PLL.defaults.fBW;          // 2 MHz
+  var fcAf = PLL.fcArch('afpll', {});   // (1+Aff)*fBW = 8 MHz
+
+  var traces = [
+    { x: pnC.f, y: pnC.free, name: 'Free-running VCO ($1/f^2$)', mode: 'lines',
+      line: { color: C.conv, width: 1.4, dash: 'dash' }, opacity: 0.6 },
+    { x: pnC.f, y: pnC.L, name: 'Conventional output', mode: 'lines',
+      line: { color: C.conv, width: 2.4 } },
+    { x: pnA.f, y: pnA.L, name: 'AFPLL output', mode: 'lines',
+      line: { color: C.afpll, width: 2.6 } }
+  ];
+  PLLCharts.plot('afPN', traces, {
+    x: { type: 'log', title: 'offset frequency $f$ [Hz]' },
+    y: { title: '$\\mathcal{L}(f)$ [dBc/Hz]' },
+    legendH: true,
+    shapes: [ PLLCharts.vline(fBW, C.conv, 'dot'), PLLCharts.vline(fcAf, C.afpll, 'dot') ],
+    annotations: [
+      PLLCharts.ann(fBW, 0.06, 'conv corner 2 MHz', C.conv),
+      PLLCharts.ann(fcAf, 0.16, 'AFPLL corner 8 MHz', C.afpll)
+    ]
+  });
+})();
+</script>
+</body>
+</html>

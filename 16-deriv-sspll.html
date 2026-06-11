@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Step-by-step derivation for the sub-sampling PLL: why its VCO transfer is unchanged at fixed bandwidth, and how the input-side cleanup lets the optimum bandwidth rise.">
+<link rel="icon" href="favicon.svg">
+<title>SSPLL — Derivation | Seven PLL Architectures</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-page="16">
+
+<!-- CONTENT -->
+<div class="crumb">Derivation · <span class="chip c-sspll"></span>SSPLL / Sub-Sampling PLL</div>
+
+<h1>SSPLL — derived in order:<br>same VCO transfer, a cleaner input, a wider band</h1>
+
+<p class="subtitle">This is the pure mathematics of the sub-sampling PLL, built up step by step from the
+one number that fixes every VCO phase-noise line. We start from the free-running VCO, show that at a
+<em>fixed</em> loop bandwidth the sub-sampling loop leaves the VCO high-pass transfer untouched
+($K_{\mathrm{sspll}}=K_{\mathrm{conv}}=14.1$), then re-open the input noise and prove that the
+indirect win — a higher optimum bandwidth and a lower achievable jitter — comes entirely from being
+<em>able</em> to widen the loop. For the conceptual and comparative treatment see the
+<a href="04-sspll.html">deep dive</a>; here we only derive.</p>
+
+<h2>§1 · Start: the free-running VCO</h2>
+
+<p>Every page on this site shares one spine. A free-running VCO accumulates timing jitter as a Wiener
+process (white-FM / random-walk phase). The cycle-to-cycle jitter $\sigma_{\mathrm{VCO,c2c}}$ fixes
+the per-period (absolute period) jitter</p>
+
+$$ \sigma_{T}=\frac{\sigma_{\mathrm{VCO,c2c}}}{\sqrt2}, $$
+
+<p>and the variance $\sigma_T^2$ added per VCO cycle sets the <strong>diffusion rate</strong></p>
+
+$$ D = \sigma_T^2\, f_0 = \tfrac12\,\sigma_{\mathrm{VCO,c2c}}^2\, f_0 . $$
+
+<p>The one-sided timing-jitter PSD of the free-running VCO and the corresponding phase-noise PSD are
+then</p>
+
+$$ S_{x,\mathrm{VCO}}(f) = \frac{D}{(2\pi f)^2},\qquad
+   S_{\phi,\mathrm{VCO}}(f) = (2\pi f_0)^2 S_{x,\mathrm{VCO}}(f) = \frac{(2\pi f_0)^2 D}{(2\pi f)^2}. $$
+
+<p>This is the canonical $1/f^2$ line (&minus;20 dB/dec). The entire VCO phase-noise line is fixed by
+the single number $\sigma_{\mathrm{VCO,c2c}}$ — nothing else about the oscillator enters. (The two
+foundations are derived on Pages&nbsp;1–2: the
+<a href="01-jitter-definitions.html">jitter definitions</a> and the
+<a href="02-c2c-to-phase-noise.html">c2c&rarr;phase-noise</a> map.)</p>
+
+<h2>§2 · The mechanism: a sub-sampling detector, an unchanged VCO corner</h2>
+
+<p>A sub-sampling phase detector samples the full-rate VCO waveform <em>directly</em> with the
+reference edge. There is <strong>no divider in the phase-detector path</strong>: the detector gain is
+set by the VCO slope at the sampling instant, which is very large. That high sampling gain is what
+distinguishes the sub-sampling loop from a conventional one — but it acts on the <em>input</em>
+branch, not on the VCO branch.</p>
+
+<p>The VCO branch is governed by the loop's closed-loop error response. As on every page, the loop
+imposes a first-order high-pass on VCO phase,</p>
+
+$$ H_{\mathrm{hp}}(f)=\frac{jf/f_c}{1+jf/f_c}, $$
+
+<p>with effective corner $f_c$. The sub-sampling detector changes how clean the loop is at its input;
+it does <em>not</em> move where the VCO high-pass corner sits. At a fixed loop bandwidth the corner is
+simply the loop bandwidth, exactly as in the conventional case:</p>
+
+$$ \boxed{\,f_{c,\mathrm{sspll}} = f_{\mathrm{BW}} = f_{c,\mathrm{conv}}\,}. $$
+
+<div class="note">
+  <span class="callout-t">The honest point</span>
+  <p style="margin:.2em 0 0">At fixed $f_{\mathrm{BW}}$ the SSPLL VCO-suppression corner is identical
+  to the conventional loop. The sub-sampling detector gives <em>no</em> direct change to the VCO
+  transfer; its benefit is entirely input-side, derived in §4.</p>
+</div>
+
+<h2>§3 · Integrate to the jitter ratio</h2>
+
+<p>Pass the free-running spectrum through the high-pass and integrate. With
+$H_{\mathrm{hp}}(f)=\dfrac{jf/f_c}{1+jf/f_c}$ and $S_{x,\mathrm{VCO}}(f)=D/(2\pi f)^2$,</p>
+
+$$ \sigma_{\mathrm{PLL,VCO}}^2=\int_0^\infty |H_{\mathrm{hp}}(f)|^2\,S_{x,\mathrm{VCO}}(f)\,df
+   =\frac{D}{8\pi f_c}=\frac{\sigma_{\mathrm{VCO,c2c}}^2\, f_0}{16\pi f_c}. $$
+
+<p>Taking the square root gives the master formula, and substituting the SSPLL corner
+$f_{c,\mathrm{sspll}}=f_{\mathrm{BW}}$ from §2:</p>
+
+$$ \sigma_{\mathrm{PLL,VCO,arch}} = K_{\mathrm{arch}}\,\sigma_{\mathrm{VCO,c2c}},
+   \qquad K_{\mathrm{arch}} = \frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{c,\mathrm{arch}}}}, $$
+
+<p>with the first-order-high-pass constant $c_{\mathrm{arch}}=1/\sqrt{16\pi}\approx0.141$. Because the
+sub-sampling corner equals the conventional corner, the constant and the $\sqrt{f_0/f_c}$ scaling are
+both unchanged, so at the canonical operating point
+$f_0=20\ \text{GHz}$, $f_{\mathrm{BW}}=2\ \text{MHz}$:</p>
+
+$$ \boxed{\;K_{\mathrm{sspll}}
+   =\frac{1}{\sqrt{16\pi}}\sqrt{\frac{f_0}{f_{\mathrm{BW}}}}
+   =0.141\sqrt{\frac{20\ \mathrm{GHz}}{2\ \mathrm{MHz}}}
+   =14.1 = K_{\mathrm{conv}}\;} $$
+
+<p>So the sub-sampling PLL produces <strong>no direct VCO-noise change at fixed bandwidth</strong>: its
+ratio relative to conventional is exactly $1.00$. This is the result the rest of the page builds on.</p>
+
+<h2>§4 · With input noise: the optimum-bandwidth form</h2>
+
+<p>Now re-open the input branch. Total output jitter is the uncorrelated sum of a VCO term that
+<em>falls</em> with bandwidth and an input term that <em>rises</em> with it:</p>
+
+$$ \sigma_{\mathrm{total}}^2 = \sigma_{\mathrm{PLL,VCO}}^2(f_{\mathrm{BW}})
+   + \sigma_{\mathrm{in}}^2(f_{\mathrm{BW}}) + \sigma_{\mathrm{floor}}^2,
+   \qquad \sigma_{\mathrm{VCO}}^2=\frac{A}{f_{\mathrm{BW}}},\;\;
+   \sigma_{\mathrm{in}}^2=B\,f_{\mathrm{BW}}. $$
+
+<p>The conventional baseline minimizes at the geometric-mean optimum
+$f_{\mathrm{BW,opt}}=\sqrt{A/B}$ with $\sigma_{\mathrm{total,min}}=\sqrt2\,(AB)^{1/4}$.</p>
+
+<p>The sub-sampling detector's two input-side wins — divider noise eliminated, and PD/CP noise
+<em>not</em> multiplied by $N^2$ — collapse the input coefficient by a sub-sampling factor
+$G_{\mathrm{ss}}\approx6$, while leaving the VCO constant $A$ untouched:</p>
+
+$$ B \;\longrightarrow\; \frac{B}{G_{\mathrm{ss}}},\qquad A\;\text{unchanged}. $$
+
+<p>Re-minimizing with the reduced input coefficient moves both the location and the depth of the
+optimum. The optimum bandwidth rises by $\sqrt{G_{\mathrm{ss}}}$, and the achievable jitter falls by
+$G_{\mathrm{ss}}^{-1/4}$:</p>
+
+$$ f_{\mathrm{BW,opt}}^{\mathrm{sspll}}=\sqrt{\frac{A}{B/G_{\mathrm{ss}}}}
+   =\sqrt{G_{\mathrm{ss}}}\;f_{\mathrm{BW,opt}}^{\mathrm{conv}}, $$
+
+$$ \boxed{\;F_{\mathrm{sspll}}=\sqrt2\,\Big(\frac{AB}{G_{\mathrm{ss}}}\Big)^{1/4}
+   =G_{\mathrm{ss}}^{-1/4}\,\sqrt2\,(AB)^{1/4}\;} $$
+
+<p>This is the crux. The VCO sensitivity $K_{\mathrm{sspll}}$ is <em>unchanged</em> (§3), yet
+$\sigma_{\mathrm{total,min}}$ still drops — because the clean input lets the loop run at a higher
+$f_{\mathrm{BW,opt}}$, and the wider band rides further down the <em>same</em> VCO high-pass law before
+the input term catches up. The VCO benefit is real but strictly <strong>indirect</strong>: it is
+bought with bandwidth the cleaner input made affordable, not with any change to the VCO transfer.</p>
+
+<h2>§5 · Result</h2>
+
+<div class="key">
+  <span class="callout-t">Result — SSPLL</span>
+  <p style="margin:.2em 0 0">
+  <b>VCO ratio at fixed BW:</b>
+  $K_{\mathrm{sspll}}=\dfrac{1}{\sqrt{16\pi}}\sqrt{\dfrac{f_0}{f_{\mathrm{BW}}}}
+  =0.141\sqrt{\dfrac{20\ \mathrm{GHz}}{2\ \mathrm{MHz}}}=14.1=K_{\mathrm{conv}}$ — no direct VCO
+  change at fixed BW.<br>
+  <b>Optimum-BW form:</b> $F_{\mathrm{sspll}}=\sqrt2\,(AB/G_{\mathrm{ss}})^{1/4}$, with
+  $G_{\mathrm{ss}}\approx6$ ⇒ $f_{\mathrm{BW,opt}}$ up by $\sqrt{G_{\mathrm{ss}}}\approx2.45\times$ and
+  $\sigma_{\mathrm{total,min}}$ down by $G_{\mathrm{ss}}^{-1/4}\approx0.64\times$.<br>
+  <b>Mechanism:</b> input-side only (no divider noise, no $N^2$ on PD/CP) ⇒ the loop can be widened;
+  the VCO benefit follows indirectly.</p>
+</div>
+
+<div id="ssOpt" class="chart"></div>
+<p class="figcap"><b>Total jitter vs loop bandwidth — conventional vs SSPLL.</b> Solid totals from
+<code>PLL.totalJitterCurve('conv',{})</code> and <code>PLL.totalJitterCurve('sspll',{})</code>; the
+falling VCO term ($\propto f_{\mathrm{BW}}^{-1/2}$) and the rising input terms are shown faint. Dotted
+verticals and markers are each $f_{\mathrm{BW,opt}}$ from <code>PLL.optimumBW</code>. The sub-sampling
+loop reaches a higher $f_{\mathrm{BW,opt}}$ ($\approx13.9\ \text{MHz}\to\approx35.2\ \text{MHz}$) and a
+lower minimum total jitter ($\approx225\ \text{fs}\to\approx144\ \text{fs}$) even though
+$K_{\mathrm{sspll}}=K_{\mathrm{conv}}$ — the VCO law (faint, shared) is identical; SSPLL simply rides
+further down it. x-axis log, jitter in fs.</p>
+
+<p>Conceptual context, penalties (sampling/aliasing spur, dead-zone, separate frequency-locking loop),
+and the side-by-side comparison live in the <a href="04-sspll.html">SSPLL deep dive</a>; every equation
+and the full engine are collected in the <a href="13-appendix.html">appendix</a>.</p>
+
+<!-- ===== shared script stack (identical on every page) ===== -->
+<script src="vendor/plotly/plotly.min.js" charset="utf-8"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/pll-core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/nav.js"></script>
+<script defer src="js/katex-setup.js"></script>
+<!-- PAGE SCRIPT -->
+<script>
+/* page-specific chart drawing. Runs after nav.js has restructured the body.
+   Chart divs keep their ids. Use PLL.* (engine) + PLLCharts.* (theme). */
+(function(){
+  var C = PLL.COLORS;
+
+  // ---------- §5 : total jitter vs loop bandwidth, conv vs SSPLL ----------
+  var cc = PLL.totalJitterCurve('conv', {});
+  var cs = PLL.totalJitterCurve('sspll', {});
+  var oc = PLL.optimumBW('conv', {});
+  var os = PLL.optimumBW('sspll', {});
+
+  var fs = function(arr){ return arr.map(function(v){ return v*1e15; }); }; // s -> fs
+
+  var traces = [
+    // shared, faint components
+    { x: cc.fBW, y: fs(cc.vco), mode:'lines', name:'VCO term (∝ f_BW^-1/2)',
+      line:{color: PLLCharts.DIM, width:1.1, dash:'dot'}, opacity:0.6 },
+    { x: cc.fBW, y: fs(cc.inp), mode:'lines', name:'input term, conv (∝ √f_BW)',
+      line:{color: C.conv, width:1.1, dash:'dot'}, opacity:0.5 },
+    { x: cs.fBW, y: fs(cs.inp), mode:'lines', name:'input term, SSPLL (B/6)',
+      line:{color: C.sspll, width:1.1, dash:'dot'}, opacity:0.5 },
+    // totals
+    { x: cc.fBW, y: fs(cc.total), mode:'lines', name:'Conventional — total',
+      line:{color: C.conv, width:2.6} },
+    { x: cs.fBW, y: fs(cs.total), mode:'lines', name:'SSPLL — total',
+      line:{color: C.sspll, width:2.6} },
+    // optimum markers
+    { x:[oc.fBWopt], y:[oc.sigmaTotalMin*1e15], mode:'markers',
+      name:'conv optimum ≈ '+ (oc.sigmaTotalMin*1e15).toFixed(0) +' fs',
+      marker:{color: C.conv, size:10, symbol:'circle', line:{color:'#0b0f14', width:1}} },
+    { x:[os.fBWopt], y:[os.sigmaTotalMin*1e15], mode:'markers',
+      name:'SSPLL optimum ≈ '+ (os.sigmaTotalMin*1e15).toFixed(0) +' fs',
+      marker:{color: C.sspll, size:10, symbol:'diamond', line:{color:'#0b0f14', width:1}} }
+  ];
+
+  var opts = {
+    x:{ type:'log', title:'loop bandwidth  f_BW  [Hz]' },
+    y:{ title:'RMS jitter  [fs]', range:[0, 600] },
+    shapes:[ PLLCharts.vline(oc.fBWopt, C.conv, 'dot'),
+             PLLCharts.vline(os.fBWopt, C.sspll, 'dot') ],
+    annotations:[
+      PLLCharts.ann(oc.fBWopt, 0.92, ' f_BW,opt(conv)', C.conv),
+      PLLCharts.ann(os.fBWopt, 0.82, ' f_BW,opt(SSPLL)', C.sspll)
+    ],
+    legendH:false
+  };
+  PLLCharts.plot('ssOpt', traces, opts);
+})();
+</script>
+</body>
+</html>
